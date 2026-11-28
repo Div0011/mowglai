@@ -19,6 +19,8 @@ import {
     getWebhookUrl,
     saveCrmPasscode,
     saveWebhookUrl,
+    syncLeadsFromServer,
+    testWebhookUrl,
     updateLead,
 } from "@/lib/crm/store";
 import {
@@ -29,6 +31,7 @@ import {
     Mail,
     MessageCircle,
     Plus,
+    RefreshCw,
     Settings,
     Trash2,
     TrendingUp,
@@ -50,6 +53,9 @@ export default function CrmPage() {
 
     const [showNewLeadModal, setShowNewLeadModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
+    const [editingLead, setEditingLead] = useState<CrmLead | null>(null);
+    const [syncing, setSyncing] = useState(false);
+    const [webhookTestMsg, setWebhookTestMsg] = useState("");
     const [webhookUrl, setWebhookUrl] = useState("");
     const [newPasscode, setNewPasscode] = useState("");
 
@@ -74,7 +80,15 @@ export default function CrmPage() {
         }
         setLeads(getLeads());
         setWebhookUrl(getWebhookUrl());
+        syncLeadsFromServer().then(setLeads);
     }, []);
+
+    const handleSync = async () => {
+        setSyncing(true);
+        const synced = await syncLeadsFromServer();
+        setLeads(synced);
+        setSyncing(false);
+    };
 
     const handleUnlock = (e: React.FormEvent) => {
         e.preventDefault();
@@ -205,6 +219,9 @@ export default function CrmPage() {
                         </h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
+                        <Button size="sm" variant="outline" onClick={handleSync} disabled={syncing} className="gap-1.5 text-xs">
+                            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} /> Sync
+                        </Button>
                         <Button size="sm" variant="outline" onClick={() => exportLeadsToCsv(filteredLeads)} className="gap-1.5 text-xs">
                             <Download className="w-3.5 h-3.5" /> Export CSV
                         </Button>
@@ -328,12 +345,16 @@ export default function CrmPage() {
                                             return (
                                                 <div key={lead.id} className="rounded-xl border border-foreground/10 bg-background/80 p-3.5 space-y-2.5 text-xs">
                                                     <div className="flex items-start justify-between gap-2">
-                                                        <div className="min-w-0">
-                                                            <p className="font-bold text-foreground truncate">{lead.name}</p>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingLead(lead)}
+                                                            className="min-w-0 text-left hover:text-primary transition"
+                                                        >
+                                                            <p className="font-bold text-foreground truncate hover:text-primary">{lead.name}</p>
                                                             {lead.company && (
                                                                 <p className="text-[11px] text-foreground/60 truncate">{lead.company}</p>
                                                             )}
-                                                        </div>
+                                                        </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => setLeads(deleteLead(lead.id))}
@@ -496,6 +517,54 @@ export default function CrmPage() {
                     </div>
                 )}
 
+                {/* Lead Detail & Edit Modal */}
+                {editingLead && (
+                    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+                        <div className="w-full max-w-lg rounded-2xl border border-foreground/15 bg-background p-6 space-y-4 relative max-h-[90dvh] overflow-y-auto">
+                            <button type="button" onClick={() => setEditingLead(null)} className="absolute top-4 right-4 text-foreground/60 hover:text-foreground">
+                                <X className="w-4 h-4" />
+                            </button>
+                            <div>
+                                <span className="text-[10px] font-mono uppercase tracking-widest text-primary">{editingLead.source}</span>
+                                <h2 className="text-xl font-display font-bold uppercase">Edit Lead Details</h2>
+                            </div>
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const updated = updateLead(editingLead.id, editingLead);
+                                    setLeads(updated);
+                                    setEditingLead(null);
+                                }}
+                                className="space-y-3"
+                            >
+                                <Input required placeholder="Name" value={editingLead.name} onChange={(e) => setEditingLead({ ...editingLead, name: e.target.value })} />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <Input type="email" placeholder="Email" value={editingLead.email} onChange={(e) => setEditingLead({ ...editingLead, email: e.target.value })} />
+                                    <Input placeholder="Phone / WhatsApp" value={editingLead.phone} onChange={(e) => setEditingLead({ ...editingLead, phone: e.target.value })} />
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <Input placeholder="Company" value={editingLead.company || ""} onChange={(e) => setEditingLead({ ...editingLead, company: e.target.value })} />
+                                    <Input placeholder="Website URL" value={editingLead.websiteUrl || ""} onChange={(e) => setEditingLead({ ...editingLead, websiteUrl: e.target.value })} />
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <Input placeholder="Plan / Tier" value={editingLead.planTier} onChange={(e) => setEditingLead({ ...editingLead, planTier: e.target.value })} />
+                                    <Input type="number" placeholder="Deal Value (INR)" value={editingLead.dealValue} onChange={(e) => setEditingLead({ ...editingLead, dealValue: Number(e.target.value) || 0 })} />
+                                </div>
+                                <textarea
+                                    rows={3}
+                                    placeholder="Notes / follow-up log..."
+                                    value={editingLead.notes}
+                                    onChange={(e) => setEditingLead({ ...editingLead, notes: e.target.value })}
+                                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                                />
+                                <Button type="submit" className="w-full bg-primary text-primary-foreground font-bold uppercase text-xs h-10">
+                                    Save Changes
+                                </Button>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
                 {/* Settings & Webhook Sync Modal */}
                 {showSettingsModal && (
                     <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -509,12 +578,29 @@ export default function CrmPage() {
                                     <label className="text-xs font-mono text-foreground/70">
                                         External Webhook URL (Google Sheets / Zapier / Make / HubSpot)
                                     </label>
-                                    <Input
-                                        type="url"
-                                        placeholder="https://hook.eu2.make.com/..."
-                                        value={webhookUrl}
-                                        onChange={(e) => setWebhookUrl(e.target.value)}
-                                    />
+                                    <div className="flex gap-2">
+                                        <Input
+                                            type="url"
+                                            placeholder="https://hook.eu2.make.com/..."
+                                            value={webhookUrl}
+                                            onChange={(e) => { setWebhookUrl(e.target.value); setWebhookTestMsg(""); }}
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={async () => {
+                                                const ok = await testWebhookUrl(webhookUrl);
+                                                setWebhookTestMsg(ok ? "Test payload sent!" : "Enter a valid URL first.");
+                                            }}
+                                            className="shrink-0 text-xs h-10"
+                                        >
+                                            Test
+                                        </Button>
+                                    </div>
+                                    {webhookTestMsg && (
+                                        <p className="text-[11px] font-mono text-primary">{webhookTestMsg}</p>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-mono text-foreground/70">

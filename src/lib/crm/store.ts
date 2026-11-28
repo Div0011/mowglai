@@ -166,6 +166,13 @@ export async function captureLeadFromForm(data: Record<string, string>): Promise
     const existing = getLeads();
     saveLeads([newLead, ...existing]);
 
+    // Sync to Hostinger PHP/MySQL CRM if available (non-blocking)
+    fetch("/api/crm.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newLead),
+    }).catch(() => {});
+
     // Optional external CRM / Google Sheets / Zapier webhook sync
     const webhookUrl = getWebhookUrl();
     if (webhookUrl) {
@@ -182,6 +189,72 @@ export async function captureLeadFromForm(data: Record<string, string>): Promise
     }
 
     return newLead;
+}
+
+export async function syncLeadsFromServer(): Promise<CrmLead[]> {
+    const local = getLeads();
+    if (typeof window === "undefined") return local;
+    try {
+        const res = await fetch("/api/crm.php");
+        const ct = res.headers.get("content-type") || "";
+        if (!res.ok || !ct.includes("application/json")) return local;
+        const json = await res.json();
+        if (json?.status === "ok" && Array.isArray(json.leads)) {
+            const mapped: CrmLead[] = json.leads.map((r: Record<string, unknown>) => ({
+                id: String(r.id ?? ""),
+                name: String(r.name ?? ""),
+                email: String(r.email ?? ""),
+                phone: String(r.phone ?? ""),
+                company: String(r.company ?? ""),
+                websiteUrl: String(r.website_url ?? ""),
+                source: (String(r.source ?? "Contact Form") as LeadSource),
+                stage: (String(r.stage ?? "New Lead") as LeadStage),
+                owner: (String(r.owner ?? "Unassigned") as LeadOwner),
+                planTier: String(r.plan_tier ?? ""),
+                dealValue: Number(r.deal_value ?? 0),
+                notes: String(r.notes ?? ""),
+                createdAt: String(r.created_at ?? new Date().toISOString()),
+                updatedAt: String(r.updated_at ?? new Date().toISOString()),
+            }));
+            const merged = new Map<string, CrmLead>();
+            for (const l of [...mapped, ...local]) {
+                if (!merged.has(l.id)) merged.set(l.id, l);
+            }
+            const result = Array.from(merged.values());
+            saveLeads(result);
+            return result;
+        }
+    } catch {
+        // Static hosting fallback: return localStorage leads
+    }
+    return local;
+}
+
+export async function testWebhookUrl(url: string): Promise<boolean> {
+    if (!url.trim()) return false;
+    try {
+        await fetch(url.trim(), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                event: "mowglai_crm_test",
+                name: "Test Lead",
+                email: "tech@mowglai.com",
+                source: "CRM Settings Test",
+                timestamp: new Date().toISOString(),
+            }),
+            mode: "no-cors",
+        });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function lookupLeadByEmailOrId(query: string): CrmLead | null {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return getLeads().find((l) => l.email.toLowerCase() === q || l.id.toLowerCase() === q) || null;
 }
 
 export function updateLead(id: string, patch: Partial<CrmLead>): CrmLead[] {

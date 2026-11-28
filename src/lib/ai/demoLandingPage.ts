@@ -54,8 +54,38 @@ export async function generateDemoLandingPageFromUrl(rawUrl: string): Promise<De
             }
         }
     } catch {
-        // Fall back to domain-based generation if remote site blocks extraction
+        // Primary extractor failed — try HTML proxy fallback below
     }
+
+    if (!extractedFromSource) {
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 6500);
+            const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(normalizedUrl)}`, {
+                signal: controller.signal,
+            });
+            clearTimeout(timeoutId);
+            if (res.ok) {
+                const htmlText = await res.text();
+                const titleMatch = htmlText.match(/<title[^>]*>([^<]+)<\/title>/i);
+                const descMatch = htmlText.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+                const h1Match = htmlText.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+                const parts: string[] = [];
+                if (titleMatch?.[1]) parts.push(`Title: ${titleMatch[1].trim()}`);
+                if (h1Match?.[1]) parts.push(`# ${h1Match[1].replace(/<[^>]+>/g, '').trim()}`);
+                if (descMatch?.[1]) parts.push(descMatch[1].trim());
+                if (parts.length > 0) {
+                    rawText = parts.join('\n');
+                    extractedFromSource = true;
+                }
+            }
+        } catch {
+            // Fall back to domain-based generation
+        }
+    }
+
+    const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    const phoneMatch = rawText.match(/(?:\+?\d{1,3}[\s-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);
 
     let businessName = fallbackName;
     let headline: string | undefined;
@@ -120,6 +150,8 @@ export async function generateDemoLandingPageFromUrl(rawUrl: string): Promise<De
             city: 'India & Global',
             budget: 'Custom',
             primaryGoal: 'Lead Generation',
+            email: emailMatch?.[0] || undefined,
+            phone: phoneMatch?.[0] || undefined,
         },
         {
             name: businessName,

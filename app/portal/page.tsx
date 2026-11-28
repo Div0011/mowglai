@@ -5,7 +5,7 @@ import Link from "next/link";
 import PageLayout from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getLeads, CrmLead } from "@/lib/crm/store";
+import { CrmLead, lookupLeadByEmailOrId } from "@/lib/crm/store";
 import { ArrowRight, CheckCircle2, Clock, Mail, MessageCircle, Search, ShieldCheck } from "lucide-react";
 
 const QUARTERLY_DELIVERABLES = [
@@ -23,11 +23,8 @@ export default function ClientPortalPage() {
 
     const handleLookup = (e: React.FormEvent) => {
         e.preventDefault();
-        const q = emailInput.trim().toLowerCase();
-        if (!q) return;
-        const leads = getLeads();
-        const found = leads.find((l) => l.email.toLowerCase() === q) || null;
-        setMatchedLead(found);
+        if (!emailInput.trim()) return;
+        setMatchedLead(lookupLeadByEmailOrId(emailInput));
         setSearched(true);
     };
 
@@ -46,12 +43,12 @@ export default function ClientPortalPage() {
                     </p>
                 </div>
 
-                {/* Email Lookup */}
+                {/* Email or Project ID Lookup */}
                 <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
                     <Input
-                        type="email"
+                        type="text"
                         required
-                        placeholder="Enter your email (try demo@example.com)"
+                        placeholder="Enter your email or Lead ID (try demo@example.com)"
                         value={emailInput}
                         onChange={(e) => setEmailInput(e.target.value)}
                         className="h-12 flex-1"
