@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,10 +22,14 @@ import {
     Tablet,
     Monitor,
     Copy,
-    Check
+    Check,
+    Wand2,
+    X
 } from "lucide-react";
 import PageLayout from "@/components/PageLayout";
 import { CompetitorAnalysisResult, analyzeCompetitorUrl } from "@/lib/ai/analyzer";
+import { generateDemoLandingPageFromUrl } from "@/lib/ai/demoLandingPage";
+import { sendEmail } from "@/utils/emailSender";
 
 const SAMPLE_URLS = [
     { label: "cult.fit (Fitness)", url: "cult.fit" },
@@ -47,6 +51,17 @@ export default function AiAnalyzePage() {
     const [showHtmlCode, setShowHtmlCode] = useState(false);
     const [activeHtmlPreview, setActiveHtmlPreview] = useState<string | null>(null);
     const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
+    const [leadUnlocked, setLeadUnlocked] = useState(false);
+    const [leadModalOpen, setLeadModalOpen] = useState(false);
+    const [leadSubmitting, setLeadSubmitting] = useState(false);
+    const [pendingAction, setPendingAction] = useState<"direct-demo" | "preview-result" | null>(null);
+    const [leadForm, setLeadForm] = useState({ name: "", email: "", phone: "" });
+
+    useEffect(() => {
+        if (typeof window !== "undefined" && sessionStorage.getItem("mowglai_audit_lead_unlocked") === "1") {
+            setLeadUnlocked(true);
+        }
+    }, []);
 
     const handleAnalyze = async (urlToTest?: string) => {
         const query = (urlToTest || targetUrl).trim();
@@ -71,19 +86,28 @@ export default function AiAnalyzePage() {
             setStatusText("Matching Mowglai bespoke template...");
 
             try {
-                const response = await fetch("/api/ai-analyze.php", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ url: query })
-                });
+                const [phpRes, curatedDemo] = await Promise.all([
+                    fetch("/api/ai-analyze.php", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ url: query })
+                    }).catch(() => null),
+                    generateDemoLandingPageFromUrl(query).catch(() => null),
+                ]);
 
-                if (response.ok) {
-                    const data = await response.json();
-                    const localFallback = analyzeCompetitorUrl(query);
-                    setResult({ ...localFallback, ...data });
-                } else {
-                    setResult(analyzeCompetitorUrl(query));
+                const localFallback = analyzeCompetitorUrl(query);
+                let merged = localFallback;
+
+                if (phpRes && phpRes.ok) {
+                    const data = await phpRes.json().catch(() => null);
+                    if (data) merged = { ...localFallback, ...data };
                 }
+
+                if (curatedDemo?.html) {
+                    merged = { ...merged, generatedHtml: curatedDemo.html };
+                }
+
+                setResult(merged);
             } catch {
                 setResult(analyzeCompetitorUrl(query));
             } finally {
@@ -138,6 +162,65 @@ I want to build an original, 3x faster platform with Mowglai. Please share proje
         return `https://wa.me/919452476331?text=${encodeURIComponent(msg)}`;
     };
 
+    const launchDirectCuratedDemo = async (urlVal?: string) => {
+        const query = (urlVal || targetUrl).trim();
+        if (!query) return;
+        setIsAnalyzing(true);
+        setAnalysisProgress(45);
+        setStatusText("Extracting live content & building your curated demo landing page...");
+        try {
+            const [curatedDemo, analysis] = await Promise.all([
+                generateDemoLandingPageFromUrl(query),
+                Promise.resolve(analyzeCompetitorUrl(query)),
+            ]);
+            setResult({ ...analysis, generatedHtml: curatedDemo.html });
+            setActiveHtmlPreview(curatedDemo.html);
+        } finally {
+            setIsAnalyzing(false);
+        }
+    };
+
+    const handleOpenCuratedDemo = (mode: "direct-demo" | "preview-result") => {
+        if (mode === "direct-demo" && !targetUrl.trim()) return;
+        if (!leadUnlocked) {
+            setPendingAction(mode);
+            setLeadModalOpen(true);
+            return;
+        }
+        if (mode === "direct-demo") {
+            launchDirectCuratedDemo();
+        } else if (result?.generatedHtml) {
+            setActiveHtmlPreview(result.generatedHtml);
+        }
+    };
+
+    const handleUnlockLead = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!leadForm.name.trim() || !leadForm.email.trim()) return;
+        setLeadSubmitting(true);
+        const inspectedUrl = result?.targetUrl || targetUrl.trim();
+        await sendEmail({
+            subject: `Lead Magnet: Curated Demo Page for ${inspectedUrl}`,
+            source: "Lead Magnet - AI Analyze Demo",
+            name: leadForm.name.trim(),
+            email: leadForm.email.trim(),
+            phone: leadForm.phone.trim(),
+            websiteUrl: inspectedUrl,
+            message: `Unlocked Curated Demo Landing Page from /ai-analyze for ${inspectedUrl}`,
+        });
+        sessionStorage.setItem("mowglai_audit_lead_unlocked", "1");
+        setLeadUnlocked(true);
+        setLeadModalOpen(false);
+        setLeadSubmitting(false);
+
+        if (pendingAction === "direct-demo") {
+            await launchDirectCuratedDemo();
+        } else if (result?.generatedHtml) {
+            setActiveHtmlPreview(result.generatedHtml);
+        }
+        setPendingAction(null);
+    };
+
     return (
         <PageLayout>
             <main className="min-h-screen bg-transparent relative pt-32 pb-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
@@ -178,14 +261,24 @@ I want to build an original, 3x faster platform with Mowglai. Please share proje
                                     className="w-full py-3.5 bg-transparent text-foreground placeholder-foreground/40 text-sm focus:outline-none"
                                 />
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => handleAnalyze()}
-                                disabled={!targetUrl.trim()}
-                                className="py-3.5 px-8 rounded-xl bg-primary hover:bg-primary/90 disabled:opacity-40 text-primary-foreground font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg hover:scale-[1.02]"
-                            >
-                                <Search className="w-4 h-4" /> Decompile Now
-                            </button>
+                            <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => handleAnalyze()}
+                                    disabled={!targetUrl.trim()}
+                                    className="py-3.5 px-6 rounded-xl bg-primary hover:bg-primary/90 disabled:opacity-40 text-primary-foreground font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg hover:scale-[1.02]"
+                                >
+                                    <Search className="w-4 h-4" /> Decompile
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleOpenCuratedDemo("direct-demo")}
+                                    disabled={!targetUrl.trim()}
+                                    className="py-3.5 px-5 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary hover:text-primary-foreground disabled:opacity-40 text-primary font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
+                                >
+                                    <Wand2 className="w-4 h-4" /> Curated Demo
+                                </button>
+                            </div>
                         </div>
 
                         {/* Quick Samples */}
@@ -338,10 +431,10 @@ I want to build an original, 3x faster platform with Mowglai. Please share proje
                                     <div className="lg:col-span-5 flex flex-col gap-2.5 bg-background/60 border border-primary/20 p-5 rounded-xl">
                                         <button
                                             type="button"
-                                            onClick={() => setActiveHtmlPreview(result.generatedHtml || null)}
+                                            onClick={() => handleOpenCuratedDemo("preview-result")}
                                             className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-lg hover:scale-105"
                                         >
-                                            <Eye className="w-4 h-4" /> Live Interactive Preview
+                                            <Eye className="w-4 h-4" /> Live Curated Demo Preview
                                         </button>
 
                                         <div className="grid grid-cols-2 gap-2">
@@ -593,6 +686,67 @@ I want to build an original, 3x faster platform with Mowglai. Please share proje
                                 />
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Lead Magnet Unlock Modal */}
+            {leadModalOpen && (
+                <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="w-full max-w-md rounded-2xl border border-primary/30 bg-background p-6 md:p-8 shadow-2xl relative">
+                        <button
+                            type="button"
+                            onClick={() => setLeadModalOpen(false)}
+                            className="absolute top-4 right-4 p-2 rounded-lg text-foreground/60 hover:text-foreground hover:bg-foreground/10 transition"
+                            aria-label="Close"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+
+                        <div className="space-y-2 mb-6">
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.25em] text-primary">
+                                <Sparkles className="w-3.5 h-3.5" /> Free Curated Demo
+                            </span>
+                            <h2 className="text-2xl font-display font-black uppercase text-foreground">
+                                Unlock Your Demo Page
+                            </h2>
+                            <p className="text-xs text-foreground/65 leading-relaxed">
+                                Enter your details to view your curated landing page generated from <span className="text-primary font-mono">{result?.domain || targetUrl}</span>.
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleUnlockLead} className="space-y-3.5">
+                            <input
+                                required
+                                placeholder="Your Name"
+                                value={leadForm.name}
+                                onChange={(e) => setLeadForm((p) => ({ ...p, name: e.target.value }))}
+                                className="w-full h-11 rounded-xl border border-foreground/15 bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-primary"
+                            />
+                            <input
+                                required
+                                type="email"
+                                placeholder="Work Email"
+                                value={leadForm.email}
+                                onChange={(e) => setLeadForm((p) => ({ ...p, email: e.target.value }))}
+                                className="w-full h-11 rounded-xl border border-foreground/15 bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-primary"
+                            />
+                            <input
+                                type="tel"
+                                placeholder="WhatsApp / Phone (optional)"
+                                value={leadForm.phone}
+                                onChange={(e) => setLeadForm((p) => ({ ...p, phone: e.target.value }))}
+                                className="w-full h-11 rounded-xl border border-foreground/15 bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-primary"
+                            />
+                            <button
+                                type="submit"
+                                disabled={leadSubmitting}
+                                className="w-full h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition"
+                            >
+                                <Wand2 className="w-4 h-4" />
+                                {leadSubmitting ? "Unlocking..." : "Unlock Curated Demo"}
+                            </button>
+                        </form>
                     </div>
                 </div>
             )}
