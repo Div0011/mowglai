@@ -2,17 +2,26 @@
 
 import { motion } from "framer-motion";
 import { Quote } from "lucide-react";
+import Image from "next/image";
 
 const PEOPLE_QUOTES = [
     {
         name: "Divyansh Awasthi",
-        role: "Lead Developer",
+        role: "Developer",
+        image: "/team/da.jpeg",
         quote: "We build software and automations that stay fast, clean, and reliable long after launch—no bloat, just engineering that works.",
     },
     {
         name: "Ajay Ahlawat",
-        role: "Marketing Lead",
+        role: "Founder",
+        image: "/team/aa.jpeg",
         quote: "Great design only wins when the right customers find it. We pair clear positioning with measurable growth so every launch converts.",
+    },
+    {
+        name: "Arati Sabat",
+        role: "Lead Generation & Marketing",
+        image: "/team/arati-sabat.jpg",
+        quote: "I help uncover the right opportunities, connect with promising leads, and support marketing that brings Mowglai's work to the people who need it.",
     },
 ];
 
@@ -33,7 +42,7 @@ export default function KnowThePeopleSection() {
                     </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {PEOPLE_QUOTES.map((person, idx) => (
                         <motion.div
                             key={person.name}
@@ -43,20 +52,40 @@ export default function KnowThePeopleSection() {
                             transition={{ duration: 0.6, delay: idx * 0.1, ease: [0.22, 1, 0.36, 1] }}
                             className="flex flex-col justify-between gap-6 p-7 md:p-8 rounded-2xl border border-foreground/10 bg-background/40 backdrop-blur-sm hover:border-primary/35 transition-colors duration-300"
                         >
-                            <div className="space-y-4">
-                                <Quote className="w-6 h-6 text-primary/70" />
-                                <p className="text-base md:text-lg text-foreground/85 leading-relaxed font-normal">
-                                    &ldquo;{person.quote}&rdquo;
-                                </p>
-                            </div>
+                            {person.quote && (
+                                <div className="space-y-4">
+                                    <Quote className="w-6 h-6 text-primary/70" />
+                                    <p className="text-base md:text-lg text-foreground/85 leading-relaxed font-normal">
+                                        &ldquo;{person.quote}&rdquo;
+                                    </p>
+                                </div>
+                            )}
 
-                            <div className="pt-4 border-t border-foreground/10">
-                                <h3 className="text-base font-display font-bold text-foreground uppercase tracking-wide">
-                                    {person.name}
-                                </h3>
-                                <p className="text-xs font-mono uppercase tracking-widest text-primary mt-0.5">
-                                    {person.role}
-                                </p>
+                            <div className="pt-4 border-t border-foreground/10 flex items-center gap-4">
+                                {person.image ? (
+                                    <Image
+                                        src={person.image}
+                                        alt={person.name}
+                                        width={56}
+                                        height={56}
+                                        className="w-14 h-14 rounded-full object-cover shrink-0"
+                                    />
+                                ) : (
+                                    <div
+                                        aria-hidden="true"
+                                        className="w-14 h-14 rounded-full shrink-0 flex items-center justify-center bg-primary/10 text-primary font-display font-bold"
+                                    >
+                                        {person.name.split(" ").map((part) => part[0]).join("")}
+                                    </div>
+                                )}
+                                <div>
+                                    <h3 className="text-base font-display font-bold text-foreground uppercase tracking-wide">
+                                        {person.name}
+                                    </h3>
+                                    <p className="text-xs font-mono uppercase tracking-widest text-primary mt-0.5">
+                                        {person.role}
+                                    </p>
+                                </div>
                             </div>
                         </motion.div>
                     ))}
