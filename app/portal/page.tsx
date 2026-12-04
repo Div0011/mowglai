@@ -110,10 +110,10 @@ export default function ClientPortalPage() {
                                         <MessageCircle className="w-3.5 h-3.5 text-emerald-500" /> WhatsApp Support
                                     </a>
                                     <a
-                                        href="mailto:tech@mowglai.com"
+                                        href="mailto:growth@mowglai.com"
                                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-foreground/15 text-xs font-bold uppercase tracking-wider hover:border-primary"
                                     >
-                                        <Mail className="w-3.5 h-3.5" /> tech@mowglai.com
+                                        <Mail className="w-3.5 h-3.5" /> growth@mowglai.com
                                     </a>
                                 </div>
                             </>
@@ -123,7 +123,7 @@ export default function ClientPortalPage() {
                                 <div className="space-y-2">
                                     <p className="text-sm font-bold text-foreground">No project record found on this browser for {emailInput}.</p>
                                     <p className="text-xs text-foreground/65">
-                                        Submit a quick request via our quotation form or email <a href="mailto:tech@mowglai.com" className="text-primary underline">tech@mowglai.com</a> and our team will share your project link.
+                                        Submit a quick request via our quotation form or email <a href="mailto:growth@mowglai.com" className="text-primary underline">growth@mowglai.com</a> and our team will share your project link.
                                     </p>
                                 </div>
                             </div>

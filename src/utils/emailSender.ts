@@ -1,11 +1,11 @@
 import { captureLeadFromForm } from "@/lib/crm/store";
 
 const PHP_ENDPOINT = "/send_email.php";
-const TARGET_EMAIL = "tech@mowglai.com";
+const TARGET_EMAIL = "growth@mowglai.com";
 const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${TARGET_EMAIL}`;
 
 /**
- * Sends form data to tech@mowglai.com and logs the lead into Mowglai's CRM.
+ * Sends form data to growth@mowglai.com and logs the lead into Mowglai's CRM.
  * Tries the PHP backend endpoint first (for PHP/Hostinger hosting) and
  * automatically falls back to FormSubmit AJAX (for static Vercel hosting).
  */
@@ -44,7 +44,7 @@ export const sendEmail = async (
         // PHP endpoint unavailable (e.g., static hosting on Vercel or local dev) — fall through
     }
 
-    // 2. Fallback to FormSubmit AJAX targeting tech@mowglai.com
+    // 2. Fallback to FormSubmit AJAX targeting growth@mowglai.com
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);

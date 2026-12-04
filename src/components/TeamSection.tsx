@@ -26,7 +26,7 @@ const teamMembers = [
         socials: {
             linkedin: "#",
             twitter: "#",
-            email: "mailto:tech@mowglai.com",
+            email: "mailto:growth@mowglai.com",
         },
     },
     {

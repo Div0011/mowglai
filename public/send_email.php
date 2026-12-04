@@ -24,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 // ── Configuration ──────────────────────────────────────────────
-$ADMIN_EMAIL  = mowglai_get_env('ADMIN_EMAIL', 'tech@mowglai.com');
+$ADMIN_EMAIL  = mowglai_get_env('ADMIN_EMAIL', 'growth@mowglai.com');
 $FROM_NAME    = "Mowglai Website";
-$FROM_ADDRESS = mowglai_get_env('FROM_ADDRESS', 'tech@mowglai.com');
+$FROM_ADDRESS = mowglai_get_env('FROM_ADDRESS', 'growth@mowglai.com');
 
 /**
  * The mailbox password is read from the environment only.
@@ -63,7 +63,7 @@ if (empty($SMTP_PASSWORD)) {
     header('Content-Type: application/json');
     echo json_encode([
         'status'  => 'error',
-        'message' => 'Email service is not configured. Please email tech@mowglai.com directly.',
+        'message' => 'Email service is not configured. Please email growth@mowglai.com directly.',
     ]);
     exit;
 }
@@ -73,7 +73,7 @@ $SMTP_CONFIG = [
     'enabled'  => true,
     'host'     => mowglai_get_env('SMTP_HOST', 'ssl://smtp.hostinger.com'),
     'port'     => (int)mowglai_get_env('SMTP_PORT', '465'),
-    'username' => mowglai_get_env('SMTP_USER', 'tech@mowglai.com'),
+    'username' => mowglai_get_env('SMTP_USER', 'growth@mowglai.com'),
     'password' => $SMTP_PASSWORD,
     'timeout'  => 10
 ];
@@ -487,7 +487,7 @@ if ($sent || $submission_id) {
     http_response_code(500);
     echo json_encode([
         "status"  => "error",
-        "message" => "Submission error. Please try again or reach us at tech@mowglai.com."
+        "message" => "Submission error. Please try again or reach us at growth@mowglai.com."
     ]);
 }
 ?>

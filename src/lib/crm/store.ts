@@ -239,7 +239,7 @@ export async function testWebhookUrl(url: string): Promise<boolean> {
             body: JSON.stringify({
                 event: "mowglai_crm_test",
                 name: "Test Lead",
-                email: "tech@mowglai.com",
+                email: "growth@mowglai.com",
                 source: "CRM Settings Test",
                 timestamp: new Date().toISOString(),
             }),

@@ -61,8 +61,8 @@ header('Access-Control-Allow-Origin: *');
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         Operational (PHP 8.4)
       </span>
-      <a href="mailto:tech@mowglai.com" class="text-xs text-brand hover:underline font-mono">
-        tech@mowglai.com
+      <a href="mailto:growth@mowglai.com" class="text-xs text-brand hover:underline font-mono">
+        growth@mowglai.com
       </a>
     </div>
   </header>
@@ -161,7 +161,7 @@ header('Access-Control-Allow-Origin: *');
 
   <footer class="max-w-6xl w-full mx-auto py-6 border-t border-brandBorder/30 text-center text-xs text-gray-400 space-y-1 relative z-10">
     <p>&copy; 2026 Mowglai Digital Agency. High-Performance API Infrastructure.</p>
-    <p>Contact: <a href="mailto:tech@mowglai.com" class="text-brand hover:underline font-mono">tech@mowglai.com</a></p>
+    <p>Contact: <a href="mailto:growth@mowglai.com" class="text-brand hover:underline font-mono">growth@mowglai.com</a></p>
   </footer>
 
   <script>

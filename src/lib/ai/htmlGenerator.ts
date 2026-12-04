@@ -25,7 +25,7 @@ export function generateBespokeWebsiteHtml(
     const city = escapeHtml((input.city || profile?.city || 'NCR, India').trim());
     const sector = (input.businessSector || profile?.sector || 'portfolio').toLowerCase();
     const phone = (input.phone || '919452476331').replace(/[^0-9]/g, '');
-    const email = escapeHtml(input.email || 'tech@mowglai.com');
+    const email = escapeHtml(input.email || 'growth@mowglai.com');
     const primaryGoal = input.primaryGoal || 'WhatsApp Leads';
 
     // Sector-specific theme styling & content
