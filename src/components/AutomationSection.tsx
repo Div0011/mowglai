@@ -12,6 +12,8 @@ import {
     Workflow,
     Zap,
     BarChart3,
+    Landmark,
+    ExternalLink,
 } from "lucide-react";
 
 const AUTOMATION_STEPS = [
@@ -184,6 +186,81 @@ export default function AutomationSection() {
                                 </motion.div>
                             );
                         })}
+                    </div>
+                </div>
+
+                {/* Part 3: Live Automation Systems */}
+                <div className="space-y-5">
+                    <div className="text-xs font-mono font-bold uppercase tracking-[0.25em] text-primary/80">
+                        Live Automation Systems
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="group flex flex-col justify-between gap-5 p-6 rounded-2xl border border-foreground/10 bg-background/50 backdrop-blur-sm hover:border-primary/40 transition-all duration-300">
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+                                        <Bot className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-[11px] font-mono uppercase tracking-wider text-primary">
+                                        Outreach Suite
+                                    </span>
+                                </div>
+                                <h3 className="text-lg md:text-xl font-display font-black uppercase tracking-tight text-foreground">
+                                    Outreach Automation Dashboard
+                                </h3>
+                                <p className="text-sm text-foreground/75 leading-relaxed">
+                                    Automated outreach pipeline and lead workflow dashboard, accessible directly
+                                    from our Automation Hub or in a dedicated tab.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <a
+                                    href="https://outreach-dashboard-sandy.vercel.app/"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                                >
+                                    <span>Open Outreach Tool</span>
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                                <Link
+                                    href="/automation"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 px-4 py-2 text-xs font-medium text-foreground transition hover:border-primary/50 hover:text-primary"
+                                >
+                                    <span>Open in Hub</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="group flex flex-col justify-between gap-5 p-6 rounded-2xl border border-primary/25 bg-background/50 backdrop-blur-sm hover:border-primary/50 transition-all duration-300">
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+                                        <Landmark className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-[11px] font-mono uppercase tracking-wider text-primary">
+                                        EN / हिन्दी • Light / Dark
+                                    </span>
+                                </div>
+                                <h3 className="text-lg md:text-xl font-display font-black uppercase tracking-tight text-foreground">
+                                    Micro-Lending Cash Flow Register
+                                </h3>
+                                <p className="text-sm text-foreground/75 leading-relaxed">
+                                    Simple daily collection register with Admin, Sub-Admin, and Agent login,
+                                    immutable Aadhaar KYC IDs, and daily/weekly/monthly EMI calculation.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Link
+                                    href="/automation/cashflow"
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                                >
+                                    <span>Launch Cash Flow System</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
