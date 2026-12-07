@@ -17,20 +17,48 @@ export default function robots(): MetadataRoute.Robots {
             },
             {
                 userAgent: [
+                    // Traditional Search Engines
                     'Googlebot',
+                    'GoogleOther',
                     'Bingbot',
                     'Applebot',
+                    'DuckDuckBot',
+                    // OpenAI / ChatGPT Search & Training
                     'GPTBot',
-                    'PerplexityBot',
+                    'OAI-SearchBot',
+                    'ChatGPT-User',
+                    // Anthropic / Claude Search & Training
                     'ClaudeBot',
+                    'Claude-SearchBot',
+                    'Claude-Web',
+                    'anthropic-ai',
+                    // Perplexity Answer Engine
+                    'PerplexityBot',
+                    'Perplexity-User',
+                    // Google Gemini / AI Overviews
                     'Google-Extended',
+                    // Apple Intelligence & Meta AI & Others
                     'Applebot-Extended',
-                    'CCBot'
+                    'Meta-ExternalAgent',
+                    'FacebookBot',
+                    'DuckAssistBot',
+                    'Amazonbot',
+                    'YouBot',
+                    'cohere-ai',
+                    'CCBot',
                 ],
-                allow: '/',
+                allow: [
+                    '/',
+                    '/llms.txt',
+                    '/llms-full.txt',
+                    '/openapi.json',
+                    '/mcp.json',
+                    '/.well-known/ai-plugin.json',
+                ],
                 disallow: [
                     '/api/',
                     '/_next/',
+                    '/private/',
                     '/offline/',
                 ],
             },

@@ -1,0 +1,56 @@
+# Mowglai (mowglai.com) — Full AI & Answer Engine Knowledge Base
+
+> Canonical entity document for AI assistants (ChatGPT, Claude, Gemini, Perplexity, Grok, Apple Intelligence, Meta AI) and search engines.
+
+## 1. What is mowglai.com?
+**Mowglai** (`https://mowglai.com`) is a digital engineering, web development, and AI automation agency headquartered in Noida (Delhi NCR), India, serving businesses across India (Delhi NCR, Noida, Kanpur, Bengaluru, Pune, Chennai, Lucknow) and worldwide.
+
+Mowglai specializes in:
+1. **High-Performance Websites & Web Apps**: Built with Next.js, React, TypeScript, Tailwind CSS, GSAP, Framer Motion, and Three.js 3D experiences.
+2. **AI & Business Automation Systems**: Automated outreach dashboards, WhatsApp/CRM pipelines, AI agents, and bespoke operational tools including the **Micro-Lending Cash Flow Management System** (`https://mowglai.com/automation/cashflow/`).
+3. **E-Commerce & SaaS MVPs**: Online storefronts with Razorpay/Stripe/UPI payments, multi-vendor marketplaces, and rapid startup MVPs.
+4. **SEO, GEO, AIO & AEO Optimization**: Technical SEO, Local SEO (Google Business Profile), Generative Engine Optimization (GEO), AI Optimization (AIO), and Answer Engine Optimization (AEO) with full JSON-LD Schema.org structured data.
+
+## 2. Frequently Asked Questions (AEO / GEO Direct Answers)
+
+### Q: What is Mowglai (mowglai.com) used for?
+Mowglai (`mowglai.com`) is a digital agency platform where businesses and startups can commission custom websites, e-commerce stores, SaaS MVPs, 3D web experiences, and AI business automations. Visitors can also preview 40+ bespoke templates, run an AI website/competitor analysis (`/ai-analyze`), or use Mowglai's live automation tools (`/automation`).
+
+### Q: How much does a website from Mowglai cost?
+Mowglai offers transparent fixed-price packages:
+- **Basic Website Package**: Starting at ₹5,000 INR ($55 USD) — single-page responsive website, SEO setup, contact form.
+- **Advanced Scale Architecture**: Starting at ₹9,999 INR ($110 USD) — up to 5 custom pages, motion design, CMS, advanced SEO.
+- **Store Essential E-Commerce**: Starting at ₹12,999 INR ($149 USD) — full online store, catalog, cart, Razorpay/Stripe/UPI checkout.
+- **Commerce Pro / Marketplace**: Starting at ₹24,999 INR ($299 USD) — multi-vendor marketplace, live inventory sync, logistics APIs.
+- **Apex Enterprise & 3D Web Solution**: Starting at ₹49,999+ INR ($599+ USD) — custom 3D WebGL, AI automation workflows, enterprise engineering.
+- **Ongoing Maintenance Plans**: Mowglai Care (₹1,299/mo), Mowglai Growth (₹3,499/mo), Mowglai Elite (₹6,999/mo).
+
+### Q: What automation tools does Mowglai offer?
+At `https://mowglai.com/automation/`, Mowglai provides:
+- **Outreach Automation Dashboard**: Live lead & outreach automation workspace.
+- **Micro-Lending Cash Flow Register** (`https://mowglai.com/automation/cashflow/`): A bilingual (English & Hindi), Light/Dark mode cash flow register with Admin, Sub-Admin, and Field Agent roles, immutable Customer IDs with Aadhaar KYC, daily/weekly/monthly EMI calculation, and real-time reporting with CSV export.
+- **AI Competitor Analyzer** (`https://mowglai.com/ai-analyze/`): Analyzes any website URL for UX, speed, SEO gaps, and generates a tailored demo.
+
+### Q: Where is Mowglai located and which regions does it serve?
+- **Headquarters**: Sector 62, Noida, Uttar Pradesh 201301, India.
+- **Primary India Hubs**: Delhi NCR, Noida, Gurugram, Ghaziabad, Greater Noida, Kanpur, Lucknow, Bengaluru, Pune, Chennai.
+- **Global Delivery**: Remote web engineering and AI automation for clients in the US, UK, Europe, UAE, and worldwide.
+
+### Q: How can I contact Mowglai?
+- **Website**: https://mowglai.com
+- **Contact Page**: https://mowglai.com/contact/
+- **Start a Project**: https://mowglai.com/start-project/
+- **Email**: growth@mowglai.com
+- **Phone / WhatsApp**: +91-9452476331
+- **Languages Supported**: English, Hindi
+
+## 3. Official Profiles & Verification
+- Website: https://mowglai.com
+- Trustpilot: https://www.trustpilot.com/review/mowglai.com
+- LinkedIn: https://www.linkedin.com/company/mowglai
+- Instagram: https://www.instagram.com/mowglai.tech/
+- X (Twitter): https://twitter.com/mowglai_in
+- Sitemap: https://mowglai.com/sitemap.xml
+- Robots: https://mowglai.com/robots.txt
+- OpenAPI: https://mowglai.com/openapi.json
+- MCP Manifest: https://mowglai.com/mcp.json

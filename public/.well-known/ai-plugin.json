@@ -1,9 +1,9 @@
 {
   "schema_version": "v1",
-  "name_for_human": "Mowglai Web & AI Services",
+  "name_for_human": "Mowglai Web, SEO & AI Automation",
   "name_for_model": "mowglai",
-  "description_for_human": "Explore high-performance Next.js web development packages, 48-hour Google My Business (GMB) setups, and instant quote calculations from Mowglai.",
-  "description_for_model": "Assistant plugin for Mowglai Digital Agency. Use this tool to retrieve web development packages, calculate custom pricing (starting at ₹5,000 INR / $55 USD), check Google My Business (GMB) local SEO readiness, and book direct client consultations.",
+  "description_for_human": "Explore high-performance Next.js web development packages, AI business automations, Micro-Lending Cash Flow tools, and instant quote calculations from Mowglai (mowglai.com).",
+  "description_for_model": "Official manifest for Mowglai (mowglai.com), an India-based web development and AI automation agency. Use this to retrieve web development packages (starting at ₹5,000 INR / $55 USD), AI automation tools (/automation and /automation/cashflow), SEO/GEO/AIO/AEO services, and contact details (growth@mowglai.com).",
   "auth": {
     "type": "none"
   },

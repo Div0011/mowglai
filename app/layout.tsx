@@ -104,11 +104,11 @@ export const metadata: Metadata = {
     verification: {
         google: process.env.NEXT_PUBLIC_GSC_VERIFICATION || "3MLnnPXMmJ1XyDvq4Pg8NU7d539HnXlro5bRLijpH98",
         other: {
-            "razorpay-verification": "YOUR_RAZORPAY_VERIFICATION_KEY",
             "geo.region": "IN-DL;IN-UP",
             "geo.placename": "Delhi, Noida, Kanpur, National Capital Region (NCR)",
             "geo.position": "28.5355;77.3910",
             "ICBM": "28.5355, 77.3910",
+            "ai-content-declaration": "https://mowglai.com/llms.txt",
         },
     },
     category: "technology",
@@ -149,6 +149,9 @@ export default function RootLayout({
     return (
         <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`} suppressHydrationWarning>
             <head>
+                {/* AI & Answer Engine Discovery (AIO / GEO / AEO) */}
+                <link rel="alternate" type="text/plain" href="/llms.txt" title="Mowglai LLMs.txt AI Summary" />
+                <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Mowglai LLMs-Full.txt AI Knowledge Base" />
                 {/* Resource hints for rapid network delivery */}
                 <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
                 <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
@@ -181,35 +184,10 @@ export default function RootLayout({
             <body className="bg-background text-foreground font-body antialiased min-h-dvh">
                 <LanguageProvider>
                     <noscript>
-                        <div style={{
-                            position: 'fixed',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: '100%',
-                            backgroundColor: '#0a0a0a',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexDirection: 'column',
-                            zIndex: 999999,
-                            textAlign: 'center',
-                            padding: '20px'
-                        }}>
-                            <h2 style={{
-                                fontSize: 'clamp(1.5rem, 5vw, 2.5rem)',
-                                fontWeight: 'bold',
-                                marginBottom: '1rem'
-                            }}>
-                                JavaScript Required
-                            </h2>
-                            <p style={{
-                                fontSize: 'clamp(1rem, 2vw, 1.25rem)',
-                                maxWidth: '600px',
-                                lineHeight: 1.6
-                            }}>
-                                To continue exploring our website, please enable JavaScript in your browser settings.
+                        <div className="sr-only">
+                            <h1>Mowglai (mowglai.com) — Web Development, 3D Experiences &amp; AI Automation Agency</h1>
+                            <p>
+                                Mowglai is a digital engineering and AI automation agency in Noida, Delhi NCR, and Kanpur serving India and global clients. Services include custom Next.js websites, e-commerce stores, SaaS MVPs, AI outreach automation, Micro-Lending Cash Flow systems, and SEO/GEO/AIO/AEO optimization starting at ₹5,000 INR ($55 USD). Contact: growth@mowglai.com | +91-9452476331.
                             </p>
                         </div>
                     </noscript>
@@ -235,14 +213,7 @@ export default function RootLayout({
                                         "publisher": {
                                             "@id": "https://mowglai.com/#organization"
                                         },
-                                        "potentialAction": {
-                                            "@type": "SearchAction",
-                                            "target": {
-                                                "@type": "EntryPoint",
-                                                "urlTemplate": "https://mowglai.com/search?q={search_term_string}"
-                                            },
-                                            "query-input": "required name=search_term_string"
-                                        }
+                                        "inLanguage": ["en-US", "hi-IN"]
                                     },
                                     {
                                         "@type": ["ProfessionalService", "LocalBusiness"],
@@ -336,9 +307,21 @@ export default function RootLayout({
                                         ],
                                         "sameAs": [
                                             "https://www.trustpilot.com/review/mowglai.com",
-                                            "https://www.instagram.com/mowglai.tech?utm_source=ig_web_button_share_sheet&stkn=ZDNlZDc0MzIxNw==",
+                                            "https://www.instagram.com/mowglai.tech/",
                                             "https://www.linkedin.com/company/mowglai",
                                             "https://twitter.com/mowglai_in"
+                                        ],
+                                        "knowsAbout": [
+                                            "Next.js Web Development",
+                                            "React & TypeScript Engineering",
+                                            "3D WebGL & Three.js Experiences",
+                                            "AI Business Automation & Outreach Workflows",
+                                            "Micro-Lending Cash Flow Management Systems",
+                                            "E-Commerce & SaaS MVP Development",
+                                            "Search Engine Optimization (SEO)",
+                                            "Generative Engine Optimization (GEO)",
+                                            "AI Optimization (AIO)",
+                                            "Answer Engine Optimization (AEO)"
                                         ],
                                         "aggregateRating": {
                                             "@type": "AggregateRating",
@@ -393,6 +376,65 @@ export default function RootLayout({
                                                 }
                                             ]
                                         }
+                                    },
+                                    {
+                                        "@type": "SoftwareApplication",
+                                        "@id": "https://mowglai.com/automation/cashflow/#app",
+                                        "name": "Mowglai Micro-Lending Cash Flow Register",
+                                        "applicationCategory": "FinanceApplication",
+                                        "operatingSystem": "Web",
+                                        "url": "https://mowglai.com/automation/cashflow/",
+                                        "inLanguage": ["en", "hi"],
+                                        "description": "Simple bilingual (English and Hindi) micro-lending cash flow register with Admin, Sub-Admin, and Field Agent dashboards, immutable Aadhaar KYC IDs, daily/weekly/monthly EMI calculation, and CSV export.",
+                                        "creator": {
+                                            "@id": "https://mowglai.com/#organization"
+                                        }
+                                    },
+                                    {
+                                        "@type": "FAQPage",
+                                        "@id": "https://mowglai.com/#faq",
+                                        "mainEntity": [
+                                            {
+                                                "@type": "Question",
+                                                "name": "What is Mowglai (mowglai.com)?",
+                                                "acceptedAnswer": {
+                                                    "@type": "Answer",
+                                                    "text": "Mowglai (https://mowglai.com) is an India-based digital engineering, web development, and AI automation agency headquartered in Noida (Delhi NCR). Mowglai builds high-performance Next.js websites, 3D web experiences, e-commerce platforms, SaaS MVPs, and custom AI automation tools for businesses in India and worldwide."
+                                                }
+                                            },
+                                            {
+                                                "@type": "Question",
+                                                "name": "How much does a website from Mowglai cost?",
+                                                "acceptedAnswer": {
+                                                    "@type": "Answer",
+                                                    "text": "Mowglai offers transparent fixed pricing starting at ₹5,000 INR ($55 USD) for a Basic single-page website, ₹9,999 INR ($110 USD) for multi-page Advanced Architecture, ₹12,999 INR ($149 USD) for Store Essential E-Commerce, ₹24,999 INR ($299 USD) for Commerce Pro Marketplaces, and ₹49,999+ INR ($599+ USD) for Apex Enterprise & 3D Web Solutions."
+                                                }
+                                            },
+                                            {
+                                                "@type": "Question",
+                                                "name": "What AI automation tools and software does Mowglai build?",
+                                                "acceptedAnswer": {
+                                                    "@type": "Answer",
+                                                    "text": "Mowglai builds AI agents, automated outreach pipelines, CRM/WhatsApp workflows, and bespoke operational web apps such as the bilingual Micro-Lending Cash Flow Register at https://mowglai.com/automation/cashflow/ and the AI Competitor Analyzer at https://mowglai.com/ai-analyze/."
+                                                }
+                                            },
+                                            {
+                                                "@type": "Question",
+                                                "name": "Which locations does Mowglai serve?",
+                                                "acceptedAnswer": {
+                                                    "@type": "Answer",
+                                                    "text": "Mowglai is headquartered in Sector 62, Noida (Delhi NCR), with regional focus across Delhi, Noida, Gurugram, Kanpur, Lucknow, Bengaluru, Pune, and Chennai, while delivering projects remotely for clients across the US, UK, Europe, and globally."
+                                                }
+                                            },
+                                            {
+                                                "@type": "Question",
+                                                "name": "How can I contact Mowglai?",
+                                                "acceptedAnswer": {
+                                                    "@type": "Answer",
+                                                    "text": "You can contact Mowglai via email at growth@mowglai.com, by phone or WhatsApp at +91-9452476331, or through https://mowglai.com/contact/ and https://mowglai.com/start-project/."
+                                                }
+                                            }
+                                        ]
                                     }
                                 ]
                             }),
