@@ -97,8 +97,15 @@ export default function AutomationSection() {
                         whileInView={{ opacity: 1, y: 0 }}
                         viewport={{ once: true, margin: "-50px" }}
                         transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-                        className="shrink-0"
+                        className="shrink-0 flex flex-wrap items-center gap-4"
                     >
+                        <Link
+                            href="/automation"
+                            className="group inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold tracking-wide text-primary-foreground transition-all duration-200 hover:opacity-90"
+                        >
+                            <span>Open Automation Hub</span>
+                            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                        </Link>
                         <Link
                             href="/start-project"
                             className="group inline-flex items-center gap-2 text-sm md:text-base font-medium tracking-wide text-foreground underline underline-offset-8 decoration-primary/60 hover:text-primary hover:decoration-primary transition-colors duration-200"
