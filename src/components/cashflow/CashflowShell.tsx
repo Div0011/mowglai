@@ -49,12 +49,51 @@ export function CashflowShell({
               ? t.roleSubAdmin
               : t.roleAgent;
 
-    const navItems = [
-        { key: "daily" as const, href: "/automation/cashflow/daily", label: t.navDaily, icon: CalendarCheck },
-        { key: "customers" as const, href: "/automation/cashflow/customers", label: t.navCustomers, icon: Users },
-        { key: "loans" as const, href: "/automation/cashflow/loans", label: t.navLoans, icon: Calculator },
-        { key: "reports" as const, href: "/automation/cashflow/reports", label: t.navReports, icon: BarChart3 },
+    const roleBadgeColors =
+        session.role === "ADMIN"
+            ? isDark
+                ? "bg-[#8ab4f8]/15 text-[#8ab4f8]"
+                : "bg-[#e8f0fe] text-[#1a73e8]"
+            : session.role === "SUB_ADMIN"
+              ? isDark
+                  ? "bg-[#fdd663]/15 text-[#fdd663]"
+                  : "bg-[#fef7e0] text-[#b06000]"
+              : isDark
+                ? "bg-[#81c995]/15 text-[#81c995]"
+                : "bg-[#e6f4ea] text-[#137333]";
+
+    const allNavItems = [
+        {
+            key: "daily" as const,
+            href: "/automation/cashflow/daily",
+            label: t.navDaily,
+            icon: CalendarCheck,
+            roles: ["ADMIN", "SUB_ADMIN", "AGENT"],
+        },
+        {
+            key: "customers" as const,
+            href: "/automation/cashflow/customers",
+            label: t.navCustomers,
+            icon: Users,
+            roles: ["ADMIN", "SUB_ADMIN", "AGENT"],
+        },
+        {
+            key: "loans" as const,
+            href: "/automation/cashflow/loans",
+            label: t.navLoans,
+            icon: Calculator,
+            roles: ["ADMIN", "AGENT"],
+        },
+        {
+            key: "reports" as const,
+            href: "/automation/cashflow/reports",
+            label: t.navReports,
+            icon: BarChart3,
+            roles: ["ADMIN", "SUB_ADMIN"],
+        },
     ];
+
+    const navItems = allNavItems.filter((item) => item.roles.includes(session.role));
 
     return (
         <div
@@ -62,43 +101,35 @@ export function CashflowShell({
                 isDark ? "bg-[#121212] text-[#e8eaed]" : "bg-[#f8f9fa] text-[#202124]"
             }`}
         >
-            {/* Clean Google-style Header */}
             <header
                 className={`sticky top-0 z-30 border-b ${
                     isDark ? "border-[#2d2e30] bg-[#1e1e1e]" : "border-[#dadce0] bg-white"
                 }`}
             >
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href={showNav ? "/automation/cashflow/daily" : "/automation"}
-                            className="flex items-center gap-2.5"
+                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                    <Link
+                        href={showNav ? "/automation/cashflow/daily" : "/automation"}
+                        className="flex items-center gap-2.5"
+                    >
+                        <div
+                            className={`flex h-9 w-9 items-center justify-center rounded-xl ${roleBadgeColors}`}
                         >
-                            <div
-                                className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                                    isDark
-                                        ? "bg-[#8ab4f8]/15 text-[#8ab4f8]"
-                                        : "bg-[#e8f0fe] text-[#1a73e8]"
-                                }`}
-                            >
-                                <Landmark className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <span className="text-base font-semibold tracking-tight">
-                                    {t.appTitle}
-                                </span>
+                            <Landmark className="h-5 w-5" />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-base font-semibold tracking-tight">
+                                {t.appTitle}
+                            </span>
+                            {showNav && (
                                 <span
-                                    className={`block text-[11px] ${
-                                        isDark ? "text-[#9aa0a6]" : "text-[#5f6368]"
-                                    }`}
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${roleBadgeColors}`}
                                 >
-                                    {t.appSubtitle}
+                                    {roleLabel}
                                 </span>
-                            </div>
-                        </Link>
-                    </div>
+                            )}
+                        </div>
+                    </Link>
 
-                    {/* Right Controls: Language, Theme, User/Switch */}
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
@@ -108,7 +139,6 @@ export function CashflowShell({
                                     ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed] hover:bg-[#35363a]"
                                     : "border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4]"
                             }`}
-                            title="Switch English / Hindi"
                         >
                             <Globe className="h-3.5 w-3.5" />
                             {session.lang === "en" ? "हिन्दी" : "English"}
@@ -122,7 +152,7 @@ export function CashflowShell({
                                     ? "border-[#3c4043] bg-[#292a2d] text-[#fdd663] hover:bg-[#35363a]"
                                     : "border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f1f3f4]"
                             }`}
-                            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                            title={isDark ? "Light Mode" : "Dark Mode"}
                         >
                             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                         </button>
@@ -136,14 +166,7 @@ export function CashflowShell({
                                         : "border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4]"
                                 }`}
                             >
-                                <span
-                                    className={`h-2 w-2 rounded-full ${
-                                        isDark ? "bg-[#81c995]" : "bg-[#1e8e3e]"
-                                    }`}
-                                />
-                                <span className="hidden sm:inline">
-                                    {session.userName} ({roleLabel})
-                                </span>
+                                <span className="hidden sm:inline">{session.userName}</span>
                                 <LogOut className="h-3.5 w-3.5" />
                             </Link>
                         ) : (
@@ -161,14 +184,13 @@ export function CashflowShell({
                     </div>
                 </div>
 
-                {/* Simple Navigation Tabs (Primary & Secondary Pages) */}
                 {showNav && (
                     <div
                         className={`border-t ${
                             isDark ? "border-[#2d2e30]" : "border-[#e8eaed]"
                         }`}
                     >
-                        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6">
+                        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 sm:px-6">
                             {navItems.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = activeTab === item.key;
@@ -196,7 +218,7 @@ export function CashflowShell({
                 )}
             </header>
 
-            <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+            <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">{children}</main>
         </div>
     );
 }

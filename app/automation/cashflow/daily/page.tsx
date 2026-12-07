@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+    AlertCircle,
     ArrowRight,
     BarChart3,
+    Building2,
     Calculator,
     CheckCircle2,
     Download,
@@ -16,14 +18,18 @@ import {
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import { formatInrFromPaise } from "@/lib/cashflow/math";
-import { exportCashflowExcelCsv, recordCashCollection } from "@/lib/cashflow/store";
+import {
+    ClientStatus,
+    exportCashflowExcelCsv,
+    recordCashCollection,
+    saveCashflowState,
+} from "@/lib/cashflow/store";
 import { useCashflowApp } from "@/lib/cashflow/useCashflowApp";
 
 export default function CashflowDailyPage() {
     const { state, setState, session, updateSession, ready } = useCashflowApp();
     const [loanId, setLoanId] = useState("");
     const [amountInr, setAmountInr] = useState("");
-    const [note, setNote] = useState("");
     const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
     const t = COPY[session.lang];
@@ -41,16 +47,22 @@ export default function CashflowDailyPage() {
         }
     }, [activeLoans, loanId]);
 
-    const summary = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const metrics = useMemo(() => {
         if (!state) {
             return {
                 todayCollected: 0,
                 todayDisbursed: 0,
                 outstanding: 0,
                 recoveryPct: 0,
+                agentCollectedToday: 0,
+                branchCollectedToday: 0,
+                branchOverdue: 0,
+                branchProgress: [] as Array<{ code: string; name: string; pct: number; collected: number }>,
             };
         }
-        const todayStr = new Date().toISOString().slice(0, 10);
+
         const todayTxs = state.transactions.filter((tx) => tx.recordedAt.slice(0, 10) === todayStr);
         const todayCollected = todayTxs
             .filter((tx) => tx.txType === "COLLECTION")
@@ -65,8 +77,40 @@ export default function CashflowDailyPage() {
         const recoveryPct =
             totalPayable > 0 ? Math.round((totalCollected / totalPayable) * 1000) / 10 : 0;
 
-        return { todayCollected, todayDisbursed, outstanding, recoveryPct };
-    }, [state]);
+        const agentCollectedToday = todayTxs
+            .filter((tx) => tx.txType === "COLLECTION" && tx.agentId === session.agentId)
+            .reduce((s, tx) => s + tx.amountPaise, 0);
+
+        const branchCollectedToday = todayTxs
+            .filter((tx) => tx.txType === "COLLECTION" && tx.cellCode === session.cellCode)
+            .reduce((s, tx) => s + tx.amountPaise, 0);
+
+        const branchOverdue = state.customers.filter(
+            (c) => c.cellCode === session.cellCode && c.clientStatus === "OVERDUE"
+        ).length;
+
+        const branchProgress = state.cells.map((cell) => {
+            const custIds = new Set(
+                state.customers.filter((c) => c.cellCode === cell.code).map((c) => c.customerId)
+            );
+            const loans = state.loans.filter((l) => custIds.has(l.customerId));
+            const payable = loans.reduce((s, l) => s + l.totalPayablePaise, 0);
+            const collected = loans.reduce((s, l) => s + l.collectedPaise, 0);
+            const pct = payable > 0 ? Math.round((collected / payable) * 100) : 0;
+            return { code: cell.code, name: cell.name, pct, collected };
+        });
+
+        return {
+            todayCollected,
+            todayDisbursed,
+            outstanding,
+            recoveryPct,
+            agentCollectedToday,
+            branchCollectedToday,
+            branchOverdue,
+            branchProgress,
+        };
+    }, [state, todayStr, session.agentId, session.cellCode]);
 
     if (!ready || !state) return null;
 
@@ -79,17 +123,35 @@ export default function CashflowDailyPage() {
             loanId,
             amountInr: amt,
             agentId: session.agentId,
-            note,
         });
         setState(next);
-        setNote("");
-        setSavedMsg(`₹${amt.toFixed(2)}`);
-        setTimeout(() => setSavedMsg(null), 3000);
+        setSavedMsg(`+ ₹${amt.toFixed(2)}`);
+        setTimeout(() => setSavedMsg(null), 2500);
     };
 
-    const cardCls = isDark
-        ? "border-[#2d2e30] bg-[#1e1e1e]"
-        : "border-[#dadce0] bg-white";
+    const handleReassign = (customerId: string, newAgentId: string) => {
+        const next = {
+            ...state,
+            customers: state.customers.map((c) =>
+                c.customerId === customerId ? { ...c, allocatedAgentId: newAgentId } : c
+            ),
+        };
+        saveCashflowState(next);
+        setState(next);
+    };
+
+    const handleStatusChange = (customerId: string, status: ClientStatus) => {
+        const next = {
+            ...state,
+            customers: state.customers.map((c) =>
+                c.customerId === customerId ? { ...c, clientStatus: status } : c
+            ),
+        };
+        saveCashflowState(next);
+        setState(next);
+    };
+
+    const cardCls = isDark ? "border-[#2d2e30] bg-[#1e1e1e]" : "border-[#dadce0] bg-white";
     const inputCls = isDark
         ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed]"
         : "border-[#dadce0] bg-white text-[#202124]";
@@ -97,291 +159,498 @@ export default function CashflowDailyPage() {
 
     return (
         <CashflowShell session={session} onUpdateSession={updateSession} activeTab="daily">
-            {/* Simple Page Title */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-semibold sm:text-2xl">{t.dailyTitle}</h1>
-                    <p className={`mt-0.5 text-sm ${mutedCls}`}>{t.dailySubtitle}</p>
-                </div>
-                <button
-                    type="button"
-                    onClick={() => exportCashflowExcelCsv(state)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition ${
-                        isDark
-                            ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed] hover:bg-[#35363a]"
-                            : "border-[#dadce0] bg-white text-[#202124] hover:bg-[#f1f3f4]"
-                    }`}
-                >
-                    <Download className="h-4 w-4" />
-                    {t.exportCsv}
-                </button>
-            </div>
-
-            {/* 4 Clean KPI Cards */}
-            <section className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className={`rounded-2xl border p-4 ${cardCls}`}>
-                    <div className="flex items-center justify-between">
-                        <span className={`text-xs font-medium ${mutedCls}`}>{t.todayCollected}</span>
-                        <Wallet className={`h-4 w-4 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+            {/* =================================================================
+                VIEW 1: FIELD AGENT — Ultra-simple mobile-first collection screen
+               ================================================================= */}
+            {session.role === "AGENT" && (
+                <div className="mx-auto max-w-xl space-y-5">
+                    <div>
+                        <h1 className="text-xl font-semibold">{t.agentGreeting}</h1>
+                        <p className={`text-sm ${mutedCls}`}>{session.userName}</p>
                     </div>
-                    <p className="mt-2 text-2xl font-semibold">
-                        {formatInrFromPaise(summary.todayCollected)}
-                    </p>
-                </div>
 
-                <div className={`rounded-2xl border p-4 ${cardCls}`}>
-                    <div className="flex items-center justify-between">
-                        <span className={`text-xs font-medium ${mutedCls}`}>{t.todayDisbursed}</span>
-                        <IndianRupee className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                    {/* 2 Simple Numbers */}
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.todayCollected}</span>
+                                <Wallet className={`h-4 w-4 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {formatInrFromPaise(metrics.agentCollectedToday)}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.myClients}</span>
+                                <Users className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">{activeLoans.length}</p>
+                        </div>
                     </div>
-                    <p className="mt-2 text-2xl font-semibold">
-                        {formatInrFromPaise(summary.todayDisbursed)}
-                    </p>
-                </div>
 
-                <div className={`rounded-2xl border p-4 ${cardCls}`}>
-                    <div className="flex items-center justify-between">
-                        <span className={`text-xs font-medium ${mutedCls}`}>{t.totalOutstanding}</span>
-                        <TrendingUp className={`h-4 w-4 ${isDark ? "text-[#fdd663]" : "text-[#f9ab00]"}`} />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold">
-                        {formatInrFromPaise(summary.outstanding)}
-                    </p>
-                </div>
+                    {/* Big One-Tap Collect Box */}
+                    <form onSubmit={handleCollect} className={`space-y-4 rounded-2xl border p-5 ${cardCls}`}>
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-base font-semibold">{t.quickCollectTitle}</h2>
+                            {savedMsg && (
+                                <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                        isDark
+                                            ? "bg-[#81c995]/15 text-[#81c995]"
+                                            : "bg-[#e6f4ea] text-[#137333]"
+                                    }`}
+                                >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    {savedMsg}
+                                </span>
+                            )}
+                        </div>
 
-                <div className={`rounded-2xl border p-4 ${cardCls}`}>
-                    <div className="flex items-center justify-between">
-                        <span className={`text-xs font-medium ${mutedCls}`}>{t.recoveryRate}</span>
-                        <BarChart3 className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold">{summary.recoveryPct}%</p>
-                </div>
-            </section>
-
-            {/* Primary Daily Collection + Secondary Tool Links */}
-            <section className="mb-6 grid gap-6 lg:grid-cols-12">
-                {/* Quick Cash Collection Card */}
-                <div className={`rounded-2xl border p-5 lg:col-span-7 ${cardCls}`}>
-                    <h2 className="mb-4 text-base font-semibold">{t.quickCollectTitle}</h2>
-
-                    {savedMsg && (
-                        <div
-                            className={`mb-4 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-                                isDark
-                                    ? "bg-[#81c995]/15 text-[#81c995]"
-                                    : "bg-[#e6f4ea] text-[#137333]"
-                            }`}
+                        <select
+                            value={loanId}
+                            onChange={(e) => {
+                                const id = e.target.value;
+                                setLoanId(id);
+                                const found = state.loans.find((l) => l.id === id);
+                                if (found) setAmountInr((found.installmentPaise / 100).toFixed(2));
+                            }}
+                            className={`w-full rounded-xl border px-3.5 py-3 text-sm ${inputCls}`}
                         >
-                            <CheckCircle2 className="h-4 w-4" />
-                            <span>{savedMsg}</span>
-                        </div>
-                    )}
+                            {activeLoans.map((l) => {
+                                const cust = state.customers.find((c) => c.customerId === l.customerId);
+                                return (
+                                    <option key={l.id} value={l.id}>
+                                        {cust?.fullName || l.customerId} — {formatInrFromPaise(l.installmentPaise)}
+                                    </option>
+                                );
+                            })}
+                        </select>
 
-                    <form onSubmit={handleCollect} className="space-y-4">
-                        <div>
-                            <label className={`mb-1.5 block text-xs font-medium ${mutedCls}`}>
-                                {t.selectLoan}
-                            </label>
-                            <select
-                                value={loanId}
-                                onChange={(e) => {
-                                    const id = e.target.value;
-                                    setLoanId(id);
-                                    const found = state.loans.find((l) => l.id === id);
-                                    if (found) setAmountInr((found.installmentPaise / 100).toFixed(2));
-                                }}
-                                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
-                            >
-                                {activeLoans.map((l) => {
-                                    const cust = state.customers.find(
-                                        (c) => c.customerId === l.customerId
-                                    );
-                                    return (
-                                        <option key={l.id} value={l.id}>
-                                            {cust?.fullName || l.customerId} ({l.customerId}) —{" "}
-                                            {formatInrFromPaise(l.installmentPaise)}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className={`mb-1.5 block text-xs font-medium ${mutedCls}`}>
-                                    {t.amountInr}
-                                </label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="1"
-                                    value={amountInr}
-                                    onChange={(e) => setAmountInr(e.target.value)}
-                                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className={`mb-1.5 block text-xs font-medium ${mutedCls}`}>
-                                    {t.noteOptional}
-                                </label>
-                                <input
-                                    type="text"
-                                    value={note}
-                                    onChange={(e) => setNote(e.target.value)}
-                                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
-                                />
-                            </div>
-                        </div>
+                        <input
+                            type="number"
+                            step="0.01"
+                            min="1"
+                            placeholder={t.amountInr}
+                            value={amountInr}
+                            onChange={(e) => setAmountInr(e.target.value)}
+                            className={`w-full rounded-xl border px-3.5 py-3 text-lg font-semibold ${inputCls}`}
+                            required
+                        />
 
                         <button
                             type="submit"
-                            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition ${
+                            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-semibold transition ${
+                                isDark
+                                    ? "bg-[#81c995] text-[#121212] hover:bg-[#a8dab5]"
+                                    : "bg-[#1e8e3e] text-white hover:bg-[#188038]"
+                            }`}
+                        >
+                            <CheckCircle2 className="h-4 w-4" />
+                            {t.collectNow} {amountInr ? `₹${amountInr}` : ""}
+                        </button>
+                    </form>
+
+                    {/* Tap-to-Fill Client Checklist */}
+                    <div className={`overflow-hidden rounded-2xl border ${cardCls}`}>
+                        <div
+                            className={`border-b px-5 py-3.5 ${
+                                isDark ? "border-[#2d2e30]" : "border-[#e8eaed]"
+                            }`}
+                        >
+                            <h2 className="text-sm font-semibold">{t.tapToFill}</h2>
+                        </div>
+                        <div className="divide-y divide-inherit">
+                            {activeLoans.map((l) => {
+                                const cust = state.customers.find((c) => c.customerId === l.customerId);
+                                const selected = loanId === l.id;
+                                return (
+                                    <button
+                                        key={l.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setLoanId(l.id);
+                                            setAmountInr((l.installmentPaise / 100).toFixed(2));
+                                        }}
+                                        className={`flex w-full items-center justify-between px-5 py-3.5 text-left transition ${
+                                            selected
+                                                ? isDark
+                                                    ? "bg-[#81c995]/10"
+                                                    : "bg-[#e6f4ea]/60"
+                                                : isDark
+                                                  ? "hover:bg-[#292a2d]"
+                                                  : "hover:bg-[#f8f9fa]"
+                                        }`}
+                                    >
+                                        <div>
+                                            <p className="text-sm font-medium">
+                                                {cust?.fullName || l.customerId}
+                                            </p>
+                                            <p className={`text-xs ${mutedCls}`}>
+                                                {l.customerId} • {l.frequency}
+                                            </p>
+                                        </div>
+                                        <span className="text-sm font-semibold">
+                                            {formatInrFromPaise(l.installmentPaise)}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* =================================================================
+                VIEW 2: SUB-ADMIN — Clean Branch & Agent Oversight
+               ================================================================= */}
+            {session.role === "SUB_ADMIN" && (
+                <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h1 className="text-xl font-semibold">{t.subAdminGreeting}</h1>
+                            <p className={`text-sm ${mutedCls}`}>
+                                {session.cellCode} • {session.userName}
+                            </p>
+                        </div>
+                        <Link
+                            href="/automation/cashflow/reports"
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium ${
+                                isDark
+                                    ? "border-[#3c4043] bg-[#292a2d] text-[#fdd663]"
+                                    : "border-[#dadce0] bg-white text-[#b06000]"
+                            }`}
+                        >
+                            {t.viewFullReport}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+
+                    {/* 3 Simple Branch Cards */}
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.todayCollected}</span>
+                                <Wallet className={`h-4 w-4 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {formatInrFromPaise(metrics.branchCollectedToday)}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.branchAgents}</span>
+                                <Users className={`h-4 w-4 ${isDark ? "text-[#fdd663]" : "text-[#e37400]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {state.agents.filter((a) => a.cellCode === session.cellCode).length}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.overdueClients}</span>
+                                <AlertCircle className={`h-4 w-4 ${isDark ? "text-[#f28b82]" : "text-[#d93025]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">{metrics.branchOverdue}</p>
+                        </div>
+                    </div>
+
+                    {/* Branch Agents */}
+                    <div className={`rounded-2xl border p-5 ${cardCls}`}>
+                        <h2 className="mb-3 text-base font-semibold">{t.branchAgents}</h2>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {state.agents
+                                .filter((a) => a.cellCode === session.cellCode)
+                                .map((agent) => {
+                                    const collected = state.transactions
+                                        .filter(
+                                            (tx) =>
+                                                tx.agentId === agent.id && tx.txType === "COLLECTION"
+                                        )
+                                        .reduce((s, tx) => s + tx.amountPaise, 0);
+                                    return (
+                                        <div
+                                            key={agent.id}
+                                            className={`flex items-center justify-between rounded-xl border p-4 ${
+                                                isDark ? "border-[#3c4043]" : "border-[#dadce0]"
+                                            }`}
+                                        >
+                                            <div>
+                                                <p className="text-sm font-medium">{agent.name}</p>
+                                                <p className={`text-xs ${mutedCls}`}>{agent.cellCode}</p>
+                                            </div>
+                                            <p className="text-base font-semibold">
+                                                {formatInrFromPaise(collected)}
+                                            </p>
+                                        </div>
+                                    );
+                                })}
+                        </div>
+                    </div>
+
+                    {/* Branch Customers — 1-click Agent Reassign & Status */}
+                    <div className={`overflow-hidden rounded-2xl border ${cardCls}`}>
+                        <div
+                            className={`border-b px-5 py-3.5 ${
+                                isDark ? "border-[#2d2e30]" : "border-[#e8eaed]"
+                            }`}
+                        >
+                            <h2 className="text-base font-semibold">{t.branchClients}</h2>
+                        </div>
+                        <div className="divide-y divide-inherit">
+                            {state.customers
+                                .filter(
+                                    (c) =>
+                                        c.cellCode === session.cellCode &&
+                                        c.clientStatus !== "SUPERSEDED"
+                                )
+                                .map((c) => (
+                                    <div
+                                        key={c.customerId}
+                                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                                    >
+                                        <div>
+                                            <p className="text-sm font-medium">{c.fullName}</p>
+                                            <p className={`text-xs ${mutedCls}`}>{c.customerId}</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <select
+                                                value={c.allocatedAgentId}
+                                                onChange={(e) =>
+                                                    handleReassign(c.customerId, e.target.value)
+                                                }
+                                                className={`rounded-lg border px-2.5 py-1.5 text-xs ${inputCls}`}
+                                            >
+                                                {state.agents.map((a) => (
+                                                    <option key={a.id} value={a.id}>
+                                                        {a.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <select
+                                                value={c.clientStatus}
+                                                onChange={(e) =>
+                                                    handleStatusChange(
+                                                        c.customerId,
+                                                        e.target.value as ClientStatus
+                                                    )
+                                                }
+                                                className={`rounded-lg border px-2.5 py-1.5 text-xs ${inputCls}`}
+                                            >
+                                                <option value="ACTIVE">ACTIVE</option>
+                                                <option value="OVERDUE">OVERDUE</option>
+                                                <option value="SETTLED">SETTLED</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* =================================================================
+                VIEW 3: ADMIN — Clean All-Branch Executive Summary
+               ================================================================= */}
+            {session.role === "ADMIN" && (
+                <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h1 className="text-xl font-semibold sm:text-2xl">{t.adminGreeting}</h1>
+                            <p className={`text-sm ${mutedCls}`}>{t.dailySubtitle}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => exportCashflowExcelCsv(state)}
+                            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition ${
                                 isDark
                                     ? "bg-[#8ab4f8] text-[#202124] hover:bg-[#aecbfa]"
                                     : "bg-[#1a73e8] text-white hover:bg-[#1765cc]"
                             }`}
                         >
-                            <CheckCircle2 className="h-4 w-4" />
-                            {t.collectBtn}
+                            <Download className="h-4 w-4" />
+                            {t.exportCsv}
                         </button>
-                    </form>
-                </div>
-
-                {/* Secondary Pages Quick Buttons */}
-                <div className={`rounded-2xl border p-5 lg:col-span-5 ${cardCls}`}>
-                    <h2 className="mb-4 text-base font-semibold">{t.quickActionsTitle}</h2>
-                    <div className="space-y-2.5">
-                        <Link
-                            href="/automation/cashflow/customers"
-                            className={`flex items-center justify-between rounded-xl border p-3.5 transition ${
-                                isDark
-                                    ? "border-[#3c4043] hover:bg-[#292a2d]"
-                                    : "border-[#dadce0] hover:bg-[#f8f9fa]"
-                            }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Users className={`h-5 w-5 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
-                                <div>
-                                    <p className="text-sm font-medium">{t.openCustomers}</p>
-                                    <p className={`text-xs ${mutedCls}`}>{t.openCustomersDesc}</p>
-                                </div>
-                            </div>
-                            <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
-                        </Link>
-
-                        <Link
-                            href="/automation/cashflow/loans"
-                            className={`flex items-center justify-between rounded-xl border p-3.5 transition ${
-                                isDark
-                                    ? "border-[#3c4043] hover:bg-[#292a2d]"
-                                    : "border-[#dadce0] hover:bg-[#f8f9fa]"
-                            }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Calculator className={`h-5 w-5 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
-                                <div>
-                                    <p className="text-sm font-medium">{t.openLoans}</p>
-                                    <p className={`text-xs ${mutedCls}`}>{t.openLoansDesc}</p>
-                                </div>
-                            </div>
-                            <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
-                        </Link>
-
-                        <Link
-                            href="/automation/cashflow/reports"
-                            className={`flex items-center justify-between rounded-xl border p-3.5 transition ${
-                                isDark
-                                    ? "border-[#3c4043] hover:bg-[#292a2d]"
-                                    : "border-[#dadce0] hover:bg-[#f8f9fa]"
-                            }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <BarChart3 className={`h-5 w-5 ${isDark ? "text-[#fdd663]" : "text-[#e37400]"}`} />
-                                <div>
-                                    <p className="text-sm font-medium">{t.openReports}</p>
-                                    <p className={`text-xs ${mutedCls}`}>{t.openReportsDesc}</p>
-                                </div>
-                            </div>
-                            <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
-                        </Link>
                     </div>
-                </div>
-            </section>
 
-            {/* Daily Register Table */}
-            <section className={`overflow-hidden rounded-2xl border ${cardCls}`}>
-                <div
-                    className={`flex items-center justify-between border-b px-5 py-3.5 ${
-                        isDark ? "border-[#2d2e30]" : "border-[#e8eaed]"
-                    }`}
-                >
-                    <h2 className="text-base font-semibold">{t.allRecentEntries}</h2>
-                    <span className={`text-xs ${mutedCls}`}>{state.transactions.length}</span>
-                </div>
+                    {/* 4 Simple Global KPIs */}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.todayCollected}</span>
+                                <Wallet className={`h-4 w-4 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {formatInrFromPaise(metrics.todayCollected)}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.todayDisbursed}</span>
+                                <IndianRupee className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {formatInrFromPaise(metrics.todayDisbursed)}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.totalOutstanding}</span>
+                                <TrendingUp className={`h-4 w-4 ${isDark ? "text-[#fdd663]" : "text-[#e37400]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">
+                                {formatInrFromPaise(metrics.outstanding)}
+                            </p>
+                        </div>
+                        <div className={`rounded-2xl border p-4 ${cardCls}`}>
+                            <div className="flex items-center justify-between">
+                                <span className={`text-xs ${mutedCls}`}>{t.recoveryRate}</span>
+                                <BarChart3 className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold">{metrics.recoveryPct}%</p>
+                        </div>
+                    </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                        <thead
-                            className={`border-b text-xs ${
-                                isDark
-                                    ? "border-[#2d2e30] text-[#9aa0a6]"
-                                    : "border-[#e8eaed] text-[#5f6368]"
+                    {/* Branch Progress + 3 Simple Action Tiles */}
+                    <div className="grid gap-6 lg:grid-cols-12">
+                        <div className={`rounded-2xl border p-5 lg:col-span-7 ${cardCls}`}>
+                            <div className="mb-4 flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <Building2 className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                                    <h2 className="text-base font-semibold">{t.branchProgress}</h2>
+                                </div>
+                                <Link
+                                    href="/automation/cashflow/reports"
+                                    className={`text-xs font-medium ${
+                                        isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"
+                                    }`}
+                                >
+                                    {t.viewFullReport}
+                                </Link>
+                            </div>
+                            <div className="space-y-4">
+                                {metrics.branchProgress.map((b) => (
+                                    <div key={b.code} className="space-y-1.5">
+                                        <div className="flex items-center justify-between text-sm">
+                                            <span className="font-medium">
+                                                {b.code} — {b.name}
+                                            </span>
+                                            <span className={`text-xs ${mutedCls}`}>
+                                                {formatInrFromPaise(b.collected)} ({b.pct}%)
+                                            </span>
+                                        </div>
+                                        <div
+                                            className={`h-2 w-full overflow-hidden rounded-full ${
+                                                isDark ? "bg-[#292a2d]" : "bg-[#e8eaed]"
+                                            }`}
+                                        >
+                                            <div
+                                                className={`h-full rounded-full ${
+                                                    isDark ? "bg-[#8ab4f8]" : "bg-[#1a73e8]"
+                                                }`}
+                                                style={{ width: `${Math.max(4, b.pct)}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Secondary Inside Pages */}
+                        <div className="space-y-3 lg:col-span-5">
+                            <Link
+                                href="/automation/cashflow/customers"
+                                className={`flex items-center justify-between rounded-2xl border p-4 transition ${cardCls}`}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <Users className={`h-5 w-5 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                                    <div>
+                                        <p className="text-sm font-medium">{t.openCustomers}</p>
+                                        <p className={`text-xs ${mutedCls}`}>{t.openCustomersDesc}</p>
+                                    </div>
+                                </div>
+                                <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
+                            </Link>
+
+                            <Link
+                                href="/automation/cashflow/loans"
+                                className={`flex items-center justify-between rounded-2xl border p-4 transition ${cardCls}`}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <Calculator className={`h-5 w-5 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+                                    <div>
+                                        <p className="text-sm font-medium">{t.openLoans}</p>
+                                        <p className={`text-xs ${mutedCls}`}>{t.openLoansDesc}</p>
+                                    </div>
+                                </div>
+                                <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
+                            </Link>
+
+                            <Link
+                                href="/automation/cashflow/reports"
+                                className={`flex items-center justify-between rounded-2xl border p-4 transition ${cardCls}`}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <BarChart3 className={`h-5 w-5 ${isDark ? "text-[#fdd663]" : "text-[#e37400]"}`} />
+                                    <div>
+                                        <p className="text-sm font-medium">{t.openReports}</p>
+                                        <p className={`text-xs ${mutedCls}`}>{t.openReportsDesc}</p>
+                                    </div>
+                                </div>
+                                <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* Clean Compact Recent Activity Feed */}
+                    <div className={`overflow-hidden rounded-2xl border ${cardCls}`}>
+                        <div
+                            className={`border-b px-5 py-3.5 ${
+                                isDark ? "border-[#2d2e30]" : "border-[#e8eaed]"
                             }`}
                         >
-                            <tr>
-                                <th className="px-5 py-3 font-medium">{t.time}</th>
-                                <th className="px-5 py-3 font-medium">{t.customer}</th>
-                                <th className="px-5 py-3 font-medium">{t.type}</th>
-                                <th className="px-5 py-3 font-medium">{t.amount}</th>
-                                <th className="px-5 py-3 font-medium">{t.agent}</th>
-                            </tr>
-                        </thead>
-                        <tbody className={`divide-y ${isDark ? "divide-[#2d2e30]" : "divide-[#e8eaed]"}`}>
-                            {state.transactions.slice(0, 15).map((tx) => {
+                            <h2 className="text-base font-semibold">{t.liveFeed}</h2>
+                        </div>
+                        <div className="divide-y divide-inherit">
+                            {state.transactions.slice(0, 6).map((tx) => {
                                 const cust = state.customers.find(
                                     (c) => c.customerId === tx.customerId
                                 );
                                 return (
-                                    <tr key={tx.id}>
-                                        <td className={`px-5 py-3 text-xs ${mutedCls}`}>
-                                            {new Date(tx.recordedAt).toLocaleString("en-IN", {
-                                                day: "2-digit",
-                                                month: "short",
-                                                hour: "2-digit",
-                                                minute: "2-digit",
-                                            })}
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <p className="font-medium">{cust?.fullName || tx.customerId}</p>
-                                            <p className={`text-xs ${mutedCls}`}>{tx.customerId}</p>
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <span
-                                                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                    <div
+                                        key={tx.id}
+                                        className="flex items-center justify-between gap-3 px-5 py-3"
+                                    >
+                                        <div>
+                                            <p className="text-sm font-medium">
+                                                {cust?.fullName || tx.customerId}
+                                            </p>
+                                            <p className={`text-xs ${mutedCls}`}>
+                                                {tx.cellCode} • {tx.agentName}
+                                            </p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p
+                                                className={`text-sm font-semibold ${
                                                     tx.txType === "COLLECTION"
                                                         ? isDark
-                                                            ? "bg-[#81c995]/15 text-[#81c995]"
-                                                            : "bg-[#e6f4ea] text-[#137333]"
-                                                        : isDark
-                                                          ? "bg-[#8ab4f8]/15 text-[#8ab4f8]"
-                                                          : "bg-[#e8f0fe] text-[#1967d2]"
+                                                            ? "text-[#81c995]"
+                                                            : "text-[#1e8e3e]"
+                                                        : ""
                                                 }`}
                                             >
-                                                {tx.txType}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3 font-medium">
-                                            {formatInrFromPaise(tx.amountPaise)}
-                                        </td>
-                                        <td className={`px-5 py-3 text-xs ${mutedCls}`}>{tx.agentName}</td>
-                                    </tr>
+                                                {tx.txType === "COLLECTION" ? "+" : "-"}
+                                                {formatInrFromPaise(tx.amountPaise)}
+                                            </p>
+                                            <p className={`text-[11px] ${mutedCls}`}>{tx.txType}</p>
+                                        </div>
+                                    </div>
                                 );
                             })}
-                        </tbody>
-                    </table>
+                        </div>
+                    </div>
                 </div>
-            </section>
+            )}
         </CashflowShell>
     );
 }
