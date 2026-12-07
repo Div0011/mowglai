@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Calculator, CheckCircle2 } from "lucide-react";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
@@ -274,7 +275,10 @@ export default function CashflowLoansPage() {
                             return (
                                 <div key={l.id} className="px-5 py-3.5">
                                     <div className="flex items-center justify-between gap-2">
-                                        <div>
+                                        <Link
+                                            href={`/automation/cashflow/profile?id=${encodeURIComponent(l.customerId)}`}
+                                            className="hover:underline"
+                                        >
                                             <p className="text-sm font-medium">
                                                 {cust?.fullName || l.customerId}
                                             </p>
@@ -282,7 +286,7 @@ export default function CashflowLoansPage() {
                                                 {l.frequency} • {l.totalInstallments} ×{" "}
                                                 {formatInrFromPaise(l.installmentPaise)}
                                             </p>
-                                        </div>
+                                        </Link>
                                         <div className="text-right">
                                             <p className="text-sm font-medium">
                                                 {formatInrFromPaise(l.collectedPaise)} /{" "}

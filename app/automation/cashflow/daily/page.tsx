@@ -17,7 +17,11 @@ import {
 } from "lucide-react";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
-import { formatInrFromPaise } from "@/lib/cashflow/math";
+import {
+    computeLoanBalanceStatus,
+    formatInrFromPaise,
+    previewPaymentImpact,
+} from "@/lib/cashflow/math";
 import {
     ClientStatus,
     exportCashflowExcelCsv,
@@ -41,11 +45,32 @@ export default function CashflowDailyPage() {
     }, [state]);
 
     useEffect(() => {
-        if (activeLoans.length > 0 && !loanId) {
-            setLoanId(activeLoans[0].id);
-            setAmountInr((activeLoans[0].installmentPaise / 100).toFixed(2));
+        if (state && activeLoans.length > 0 && !loanId) {
+            const first = activeLoans[0];
+            const bal = computeLoanBalanceStatus(first, state.transactions);
+            const suggested =
+                bal.nextInstallmentDuePaise > 0 ? bal.nextInstallmentDuePaise : first.installmentPaise;
+            setLoanId(first.id);
+            setAmountInr((suggested / 100).toFixed(2));
         }
-    }, [activeLoans, loanId]);
+    }, [state, activeLoans, loanId]);
+
+    const selectedLoan = useMemo(
+        () => activeLoans.find((l) => l.id === loanId) || null,
+        [activeLoans, loanId]
+    );
+
+    const selectedLoanBalance = useMemo(() => {
+        if (!state || !selectedLoan) return null;
+        return computeLoanBalanceStatus(selectedLoan, state.transactions);
+    }, [state, selectedLoan]);
+
+    const livePreview = useMemo(() => {
+        if (!selectedLoan || !selectedLoanBalance) return null;
+        const amt = Number(amountInr);
+        if (!Number.isFinite(amt) || amt <= 0) return null;
+        return previewPaymentImpact(selectedLoan, selectedLoanBalance, amt);
+    }, [selectedLoan, selectedLoanBalance, amountInr]);
 
     const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -119,10 +144,20 @@ export default function CashflowDailyPage() {
         const amt = Number(amountInr);
         if (!loanId || !Number.isFinite(amt) || amt <= 0) return;
 
+        let autoNote = "Full installment paid";
+        if (livePreview?.kind === "ADVANCE") {
+            autoNote = `Extra paid (+${formatInrFromPaise(livePreview.diffPaise)} advance)`;
+        } else if (livePreview?.kind === "PARTIAL") {
+            autoNote = `Partial payment (${formatInrFromPaise(livePreview.diffPaise)} due carried forward)`;
+        } else if (livePreview?.kind === "SETTLED") {
+            autoNote = "Final settlement payment";
+        }
+
         const next = recordCashCollection(state, {
             loanId,
             amountInr: amt,
             agentId: session.agentId,
+            note: autoNote,
         });
         setState(next);
         setSavedMsg(`+ ₹${amt.toFixed(2)}`);
@@ -238,6 +273,32 @@ export default function CashflowDailyPage() {
                             required
                         />
 
+                        {livePreview && (
+                            <div
+                                className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+                                    livePreview.kind === "ADVANCE" || livePreview.kind === "SETTLED"
+                                        ? isDark
+                                            ? "bg-[#81c995]/15 text-[#81c995]"
+                                            : "bg-[#e6f4ea] text-[#137333]"
+                                        : livePreview.kind === "PARTIAL"
+                                          ? isDark
+                                              ? "bg-[#fdd663]/15 text-[#fdd663]"
+                                              : "bg-[#fef7e0] text-[#b06000]"
+                                          : isDark
+                                            ? "bg-[#292a2d] text-[#e8eaed]"
+                                            : "bg-[#f8f9fa] text-[#3c4043]"
+                                }`}
+                            >
+                                {livePreview.kind === "ADVANCE" &&
+                                    `${t.extraAdvanceTag}: +${formatInrFromPaise(livePreview.diffPaise)} • ${t.nextDueAmount}: ${formatInrFromPaise(livePreview.nextDueAfterPaise)}`}
+                                {livePreview.kind === "PARTIAL" &&
+                                    `${t.partialDueTag}: +${formatInrFromPaise(livePreview.diffPaise)} • ${t.nextDueAmount}: ${formatInrFromPaise(livePreview.nextDueAfterPaise)}`}
+                                {livePreview.kind === "EXACT" &&
+                                    `${t.fullEmiTag} • ${t.debtAfter}: ${formatInrFromPaise(livePreview.remainingDebtAfterPaise)}`}
+                                {livePreview.kind === "SETTLED" && t.settledTag}
+                            </div>
+                        )}
+
                         <button
                             type="submit"
                             className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-semibold transition ${
@@ -263,16 +324,16 @@ export default function CashflowDailyPage() {
                         <div className="divide-y divide-inherit">
                             {activeLoans.map((l) => {
                                 const cust = state.customers.find((c) => c.customerId === l.customerId);
+                                const bal = computeLoanBalanceStatus(l, state.transactions);
+                                const dueNow =
+                                    bal.nextInstallmentDuePaise > 0
+                                        ? bal.nextInstallmentDuePaise
+                                        : l.installmentPaise;
                                 const selected = loanId === l.id;
                                 return (
-                                    <button
+                                    <div
                                         key={l.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setLoanId(l.id);
-                                            setAmountInr((l.installmentPaise / 100).toFixed(2));
-                                        }}
-                                        className={`flex w-full items-center justify-between px-5 py-3.5 text-left transition ${
+                                        className={`flex items-center justify-between gap-2 px-5 py-3.5 transition ${
                                             selected
                                                 ? isDark
                                                     ? "bg-[#81c995]/10"
@@ -282,18 +343,36 @@ export default function CashflowDailyPage() {
                                                   : "hover:bg-[#f8f9fa]"
                                         }`}
                                     >
-                                        <div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setLoanId(l.id);
+                                                setAmountInr((dueNow / 100).toFixed(2));
+                                            }}
+                                            className="flex-1 text-left"
+                                        >
                                             <p className="text-sm font-medium">
                                                 {cust?.fullName || l.customerId}
                                             </p>
                                             <p className={`text-xs ${mutedCls}`}>
-                                                {l.customerId} • {l.frequency}
+                                                {t.nextDueAmount}: {formatInrFromPaise(dueNow)}
+                                                {bal.advancePaise > 0 &&
+                                                    ` • ${t.advanceCredit}: ${formatInrFromPaise(bal.advancePaise)}`}
+                                                {bal.carryForwardDuePaise > 0 &&
+                                                    ` • ${t.carryForwardDue}: ${formatInrFromPaise(bal.carryForwardDuePaise)}`}
                                             </p>
-                                        </div>
-                                        <span className="text-sm font-semibold">
-                                            {formatInrFromPaise(l.installmentPaise)}
-                                        </span>
-                                    </button>
+                                        </button>
+                                        <Link
+                                            href={`/automation/cashflow/profile?id=${encodeURIComponent(l.customerId)}`}
+                                            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                                                isDark
+                                                    ? "border-[#3c4043] text-[#8ab4f8]"
+                                                    : "border-[#dadce0] text-[#1a73e8]"
+                                            }`}
+                                        >
+                                            {t.viewProfile}
+                                        </Link>
+                                    </div>
                                 );
                             })}
                         </div>
@@ -409,10 +488,13 @@ export default function CashflowDailyPage() {
                                         key={c.customerId}
                                         className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
                                     >
-                                        <div>
+                                        <Link
+                                            href={`/automation/cashflow/profile?id=${encodeURIComponent(c.customerId)}`}
+                                            className="hover:underline"
+                                        >
                                             <p className="text-sm font-medium">{c.fullName}</p>
                                             <p className={`text-xs ${mutedCls}`}>{c.customerId}</p>
-                                        </div>
+                                        </Link>
                                         <div className="flex items-center gap-2">
                                             <select
                                                 value={c.allocatedAgentId}
@@ -621,14 +703,17 @@ export default function CashflowDailyPage() {
                                         key={tx.id}
                                         className="flex items-center justify-between gap-3 px-5 py-3"
                                     >
-                                        <div>
+                                        <Link
+                                            href={`/automation/cashflow/profile?id=${encodeURIComponent(tx.customerId)}`}
+                                            className="hover:underline"
+                                        >
                                             <p className="text-sm font-medium">
                                                 {cust?.fullName || tx.customerId}
                                             </p>
                                             <p className={`text-xs ${mutedCls}`}>
                                                 {tx.cellCode} • {tx.agentName}
                                             </p>
-                                        </div>
+                                        </Link>
                                         <div className="text-right">
                                             <p
                                                 className={`text-sm font-semibold ${

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Lock, ShieldAlert, UserPlus } from "lucide-react";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
@@ -236,7 +237,10 @@ export default function CashflowCustomersPage() {
                                         voided ? "opacity-50" : ""
                                     }`}
                                 >
-                                    <div>
+                                    <Link
+                                        href={`/automation/cashflow/profile?id=${encodeURIComponent(c.customerId)}`}
+                                        className="hover:underline"
+                                    >
                                         <p className="text-sm font-medium">
                                             {c.fullName}{" "}
                                             <span
@@ -251,7 +255,7 @@ export default function CashflowCustomersPage() {
                                             {c.aadhaarMasked} • {c.email} • {c.cellCode}
                                         </p>
                                         <p className={`text-xs ${mutedCls}`}>{c.address}</p>
-                                    </div>
+                                    </Link>
 
                                     <div className="flex items-center gap-2">
                                         {!voided ? (
