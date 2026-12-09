@@ -160,6 +160,28 @@ jobs:
             test -f "$HOME/public_html/index.html" || { echo "CRITICAL: public_html/index.html missing"; exit 1; }
             test -f "$HOME/domains/mowglai.com/public_html/index.html" || { echo "CRITICAL: domains/mowglai.com/public_html/index.html missing"; exit 1; }
 
+            echo "=== 6. Deploying Standalone CashFlow Subdomain (cashflow.mowglai.com) ==="
+            CF_ROOT="$HOME/domains/cashflow.mowglai.com/public_html"
+            mkdir -p "$CF_ROOT/automation"
+            rm -rf "$CF_ROOT/_next" "$CF_ROOT/automation/cashflow"
+            cp -a "$HOME/public_html/_next" "$CF_ROOT/" 2>/dev/null || true
+            cp -a "$HOME/public_html/automation/cashflow" "$CF_ROOT/automation/" 2>/dev/null || true
+            cp -f "$HOME/public_html/cashflow-icon.svg" "$CF_ROOT/" 2>/dev/null || true
+            cp -f "$HOME/public_html/cashflow-manifest.webmanifest" "$CF_ROOT/" 2>/dev/null || true
+            cp -f "$HOME/public_html/sw.js" "$CF_ROOT/" 2>/dev/null || true
+            cp -a "$HOME/public_html/offline" "$CF_ROOT/" 2>/dev/null || true
+
+            cat > "$CF_ROOT/.htaccess" << 'HTACCESS'
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteRule ^$ /automation/cashflow/ [L,R=302]
+RewriteRule ^favicon\.ico$ /cashflow-icon.svg [L]
+HTACCESS
+
+            find "$CF_ROOT" -type d -exec chmod 755 {} + 2>/dev/null || true
+            find "$CF_ROOT" -type f -exec chmod 644 {} + 2>/dev/null || true
+
             echo "=== All Document Roots Verified Successfully! ==="
           EOF
           
