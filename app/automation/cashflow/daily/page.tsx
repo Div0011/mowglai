@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
     AlertCircle,
     ArrowRight,
@@ -15,6 +17,7 @@ import {
     UserCog,
     Users,
     Wallet,
+    X,
 } from "lucide-react";
 import { CashflowCharts } from "@/components/cashflow/CashflowCharts";
 import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
@@ -33,11 +36,15 @@ import {
 } from "@/lib/cashflow/store";
 import { useCashflowApp } from "@/lib/cashflow/useCashflowApp";
 
-export default function CashflowDailyPage() {
+function CashflowDailyContent() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
     const { state, setState, session, updateSession, ready } = useCashflowApp();
     const [loanId, setLoanId] = useState("");
     const [amountInr, setAmountInr] = useState("");
     const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+    const openCustomerId = searchParams.get("customer");
 
     const t = COPY[session.lang];
     const isDark = session.theme === "dark";
@@ -193,6 +200,18 @@ export default function CashflowDailyPage() {
     }, [state, todayStr, session.agentId, session.cellCode]);
 
     if (!ready || !state) return null;
+
+    const openedCustomer = openCustomerId
+        ? state.customers.find((c) => c.customerId === openCustomerId) || null
+        : null;
+    const openedCustomerLoans = openedCustomer
+        ? state.loans.filter((l) => l.customerId === openedCustomer.customerId)
+        : [];
+    const openedPrimaryLoan =
+        openedCustomerLoans.find((l) => l.status !== "CLOSED") || openedCustomerLoans[0] || null;
+    const openedBalance = openedPrimaryLoan
+        ? computeLoanBalanceStatus(openedPrimaryLoan, state.transactions)
+        : null;
 
     const handleCollect = (e: React.FormEvent) => {
         e.preventDefault();
@@ -440,7 +459,7 @@ export default function CashflowDailyPage() {
 
                     {/* Floating Bottom-Right Blue "+ Add Customer" Button for Agent */}
                     <Link
-                        href="/automation/cashflow/customers?add=1"
+                        href="/automation/cashflow/customers/new"
                         className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-[#1a73e8] px-4 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-[#1765cc] md:bottom-8 md:right-8"
                     >
                         <Plus className="h-4 w-4" />
@@ -870,7 +889,7 @@ export default function CashflowDailyPage() {
 
                     {/* Floating Bottom-Right Blue "+ Add Customer" Button for Agent */}
                     <Link
-                        href="/automation/cashflow/customers?add=1"
+                        href="/automation/cashflow/customers/new"
                         className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-[#1a73e8] px-4 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-[#1765cc] md:bottom-8 md:right-8"
                     >
                         <Plus className="h-4 w-4" />
@@ -878,6 +897,155 @@ export default function CashflowDailyPage() {
                     </Link>
                 </div>
             )}
+            {/* Auto-Opened New Customer Profile Modal on Home Page */}
+            <AnimatePresence>
+                {openedCustomer && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                            className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border p-5 shadow-2xl sm:p-6 ${
+                                isDark
+                                    ? "border-white/15 bg-[#18191c] text-[#e8eaed]"
+                                    : "border-black/10 bg-white text-[#202124]"
+                            }`}
+                        >
+                            <div className="mb-4 flex items-start justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                    {openedCustomer.facePhotoDataUrl && (
+                                        <img
+                                            src={openedCustomer.facePhotoDataUrl}
+                                            alt={openedCustomer.fullName}
+                                            className="h-12 w-12 rounded-2xl object-cover border border-black/10"
+                                        />
+                                    )}
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <h2 className="text-lg font-semibold">
+                                                {openedCustomer.fullName}
+                                            </h2>
+                                            <span className="rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[10px] font-semibold text-[#137333]">
+                                                {openedCustomer.customerId}
+                                            </span>
+                                        </div>
+                                        <p className={`text-xs ${mutedCls}`}>
+                                            {openedCustomer.aadhaarMasked} • {openedCustomer.email}
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => router.replace("/automation/cashflow/daily")}
+                                    className={`rounded-full p-1.5 ${mutedCls}`}
+                                    aria-label="Close customer profile"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
+                            </div>
+
+                            <div className="space-y-3 text-xs">
+                                <div
+                                    className={`rounded-2xl border p-3.5 ${
+                                        isDark ? "border-white/10 bg-white/[0.03]" : "border-black/10 bg-[#f8f9fa]"
+                                    }`}
+                                >
+                                    <p className={mutedCls}>{t.address}</p>
+                                    <p className="mt-0.5 font-medium">{openedCustomer.address}</p>
+                                </div>
+
+                                {openedPrimaryLoan && openedBalance && (
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                        <div
+                                            className={`rounded-2xl border p-3 ${
+                                                isDark ? "border-white/10" : "border-black/10"
+                                            }`}
+                                        >
+                                            <p className={mutedCls}>{t.tookAmount}</p>
+                                            <p className="mt-0.5 text-base font-semibold">
+                                                {formatInrFromPaise(openedPrimaryLoan.principalPaise)}
+                                            </p>
+                                        </div>
+                                        <div
+                                            className={`rounded-2xl border p-3 ${
+                                                isDark ? "border-white/10" : "border-black/10"
+                                            }`}
+                                        >
+                                            <p className={mutedCls}>{t.currentDebt}</p>
+                                            <p className="mt-0.5 text-base font-semibold">
+                                                {formatInrFromPaise(openedBalance.remainingDebtPaise)}
+                                            </p>
+                                        </div>
+                                        <div
+                                            className={`rounded-2xl border p-3 ${
+                                                isDark ? "border-white/10" : "border-black/10"
+                                            }`}
+                                        >
+                                            <p className={mutedCls}>{t.nextDueAmount}</p>
+                                            <p className="mt-0.5 text-sm font-semibold">
+                                                {formatInrFromPaise(openedBalance.nextInstallmentDuePaise)}{" "}
+                                                ({openedPrimaryLoan.frequency})
+                                            </p>
+                                        </div>
+                                        <div
+                                            className={`rounded-2xl border p-3 ${
+                                                isDark ? "border-white/10" : "border-black/10"
+                                            }`}
+                                        >
+                                            <p className={mutedCls}>{t.paidAmount}</p>
+                                            <p className="mt-0.5 text-sm font-semibold">
+                                                {formatInrFromPaise(openedPrimaryLoan.collectedPaise)}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {openedCustomer.idPhotoDataUrl && (
+                                    <div>
+                                        <p className={`mb-1 ${mutedCls}`}>{t.aadhaarIdPhoto}</p>
+                                        <img
+                                            src={openedCustomer.idPhotoDataUrl}
+                                            alt={t.aadhaarIdPhoto}
+                                            className="h-28 w-full rounded-xl object-cover border border-black/10"
+                                        />
+                                    </div>
+                                )}
+
+                                <div className="flex gap-2 pt-2">
+                                    <Link
+                                        href={`/automation/cashflow/profile?id=${encodeURIComponent(openedCustomer.customerId)}`}
+                                        className="flex-1 rounded-xl bg-[#1a73e8] px-4 py-2.5 text-center text-xs font-medium text-white"
+                                    >
+                                        {t.viewProfile}
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.replace("/automation/cashflow/daily")}
+                                        className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+                                            isDark ? "border-white/15" : "border-black/15"
+                                        }`}
+                                    >
+                                        OK
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </CashflowShell>
+    );
+}
+
+export default function CashflowDailyPage() {
+    return (
+        <Suspense fallback={null}>
+            <CashflowDailyContent />
+        </Suspense>
     );
 }
