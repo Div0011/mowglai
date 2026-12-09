@@ -436,12 +436,24 @@ export function createAgentOrSubAdminAccount(
     return { ok: true, state: nextState, account };
 }
 
-export function toggleAccountActive(state: CashflowState, accountId: string): CashflowState {
+export function toggleAccountActive(
+    state: CashflowState,
+    accountId: string,
+    actorRole: UserRole = "ADMIN",
+    actorCellCode?: string
+): CashflowState {
     const next: CashflowState = {
         ...state,
-        users: state.users.map((u) =>
-            u.id === accountId && u.role !== "ADMIN" ? { ...u, active: !u.active } : u
-        ),
+        users: state.users.map((u) => {
+            if (u.id !== accountId || u.role === "ADMIN") return u;
+            if (actorRole === "SUB_ADMIN") {
+                if (u.role !== "AGENT" || (actorCellCode && u.cellCode !== actorCellCode)) {
+                    return u;
+                }
+            }
+            if (actorRole === "AGENT") return u;
+            return { ...u, active: !u.active };
+        }),
     };
     saveCashflowState(next);
     return next;
@@ -465,17 +477,17 @@ export function triggerDeviceNotification(title: string, body: string): void {
                 if (reg) {
                     reg.showNotification(title, {
                         body,
-                        icon: "/mowglai-logo-new.jpg",
-                        badge: "/mowglai-logo-new.jpg",
+                        icon: "/cashflow-icon.svg",
+                        badge: "/cashflow-icon.svg",
                     }).catch(() => {
-                        new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+                        new Notification(title, { body, icon: "/cashflow-icon.svg" });
                     });
                 } else {
-                    new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+                    new Notification(title, { body, icon: "/cashflow-icon.svg" });
                 }
             });
         } else {
-            new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+            new Notification(title, { body, icon: "/cashflow-icon.svg" });
         }
     } catch {
         // Ignore on unsupported mobile browsers
@@ -784,7 +796,7 @@ export function recordCashCollection(
 ): CashflowState {
     const amountPaise = Math.max(0, Math.round(input.amountInr * 100));
     const loan = state.loans.find((l) => l.id === input.loanId);
-    if (!loan || amountPaise <= 0) return state;
+    if (!loan || loan.status === "CLOSED" || amountPaise <= 0) return state;
 
     const customer = state.customers.find((c) => c.customerId === loan.customerId);
     const agent = state.agents.find((a) => a.id === input.agentId);
@@ -876,7 +888,7 @@ export function exportCashflowExcelCsv(state: CashflowState): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `mowglai-cashflow-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `cashflow-report-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

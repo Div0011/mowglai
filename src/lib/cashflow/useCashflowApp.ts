@@ -25,9 +25,14 @@ export function useCashflowApp() {
         setReady(true);
 
         const enforceActiveAccount = (st: CashflowState, sess: CashflowSession) => {
-            if (!sess.loggedIn) return;
-            // Skip auto-logout check on the login page itself
-            if (pathname === "/automation/cashflow" || pathname === "/automation/cashflow/") return;
+            const isLoginPage =
+                pathname === "/automation/cashflow" || pathname === "/automation/cashflow/";
+            if (isLoginPage) return;
+
+            if (!sess.loggedIn) {
+                router.replace("/automation/cashflow");
+                return;
+            }
             const userAcc = st.users.find(
                 (u) =>
                     (sess.username && u.username.toLowerCase() === sess.username.toLowerCase()) ||
@@ -37,7 +42,7 @@ export function useCashflowApp() {
                         u.cellCode === sess.cellCode &&
                         u.fullName === sess.userName)
             );
-            if (userAcc && !userAcc.active) {
+            if (!userAcc || !userAcc.active) {
                 const loggedOut: CashflowSession = { ...sess, loggedIn: false };
                 saveCashflowSession(loggedOut);
                 setSession(loggedOut);

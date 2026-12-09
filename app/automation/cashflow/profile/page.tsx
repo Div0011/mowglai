@@ -125,11 +125,12 @@ function CustomerProfileContent() {
 
     if (!ready || !state || !customer) return null;
 
-    // Strict Agent Isolation: an agent cannot view another agent's customer
-    const isUnauthorizedAgent =
-        session.role === "AGENT" && customer.allocatedAgentId !== session.agentId;
+    // Strict Isolation: Agent sees only assigned; Sub-Admin sees only their branch
+    const isUnauthorized =
+        (session.role === "AGENT" && customer.allocatedAgentId !== session.agentId) ||
+        (session.role === "SUB_ADMIN" && customer.cellCode !== session.cellCode);
 
-    if (isUnauthorizedAgent) {
+    if (isUnauthorized) {
         return (
             <CashflowShell session={session} onUpdateSession={updateSession} activeTab="customers">
                 <div

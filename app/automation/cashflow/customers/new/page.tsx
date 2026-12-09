@@ -61,6 +61,14 @@ function NewCustomerContent() {
         if (!state || !voidTargetId) return;
         const target = state.customers.find((c) => c.customerId === voidTargetId);
         if (!target) return;
+        if (session.role === "AGENT" && target.allocatedAgentId !== session.agentId) {
+            setError(t.notAssignedError);
+            return;
+        }
+        if (session.role === "SUB_ADMIN" && target.cellCode !== session.cellCode) {
+            setError(t.notAssignedError);
+            return;
+        }
         setFullName(target.fullName);
         setEmail(target.email);
         setStreetAddress(target.streetAddress || target.address);
@@ -70,7 +78,7 @@ function NewCustomerContent() {
         setCellCode(target.cellCode);
         setRmName(target.rmName);
         setAgentId(target.allocatedAgentId);
-    }, [state, voidTargetId]);
+    }, [state, voidTargetId, session.role, session.agentId, session.cellCode, t.notAssignedError]);
 
     const schedulePreview = useMemo(() => {
         if (!Number.isFinite(principalInr) || principalInr <= 0) return null;

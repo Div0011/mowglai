@@ -30,8 +30,19 @@ export default function CashflowLoansPage() {
 
     const activeCustomers = useMemo(() => {
         if (!state) return [];
-        return state.customers.filter((c) => c.clientStatus !== "SUPERSEDED");
-    }, [state]);
+        return state.customers.filter((c) => {
+            if (c.clientStatus === "SUPERSEDED") return false;
+            if (session.role === "AGENT") return c.allocatedAgentId === session.agentId;
+            if (session.role === "SUB_ADMIN") return c.cellCode === session.cellCode;
+            return true;
+        });
+    }, [state, session.role, session.agentId, session.cellCode]);
+
+    const visibleLoans = useMemo(() => {
+        if (!state) return [];
+        const allowedIds = new Set(activeCustomers.map((c) => c.customerId));
+        return state.loans.filter((l) => allowedIds.has(l.customerId));
+    }, [state, activeCustomers]);
 
     useEffect(() => {
         if (activeCustomers.length > 0 && !customerId) {
@@ -263,12 +274,12 @@ export default function CashflowLoansPage() {
                         }`}
                     >
                         <h2 className="text-base font-semibold">
-                            {t.activeLoans} ({state.loans.length})
+                            {t.activeLoans} ({visibleLoans.length})
                         </h2>
                     </div>
 
                     <div className="divide-y divide-inherit">
-                        {state.loans.map((l) => {
+                        {visibleLoans.map((l) => {
                             const cust = state.customers.find((c) => c.customerId === l.customerId);
                             const pct =
                                 l.totalPayablePaise > 0

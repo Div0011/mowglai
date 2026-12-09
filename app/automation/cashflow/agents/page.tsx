@@ -304,7 +304,14 @@ export default function CashflowAgentsPage() {
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    setState(toggleAccountActive(state, u.id))
+                                                    setState(
+                                                        toggleAccountActive(
+                                                            state,
+                                                            u.id,
+                                                            session.role,
+                                                            session.cellCode
+                                                        )
+                                                    )
                                                 }
                                                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                                                     u.active

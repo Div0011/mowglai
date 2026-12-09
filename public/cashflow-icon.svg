@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="cfGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a73e8" />
+      <stop offset="100%" stop-color="#0d47a1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#cfGrad)" />
+  <g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M168 156h176" />
+    <path d="M168 214h176" />
+    <path d="M220 156c42 0 72 24 72 58s-30 58-72 58h-52l116 108" />
+  </g>
+  <circle cx="388" cy="364" r="34" fill="#34a853" stroke="#ffffff" stroke-width="12" />
+</svg>

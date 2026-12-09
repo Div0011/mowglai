@@ -7,7 +7,6 @@ import {
     BarChart3,
     CalendarCheck,
     Globe,
-    Landmark,
     LogOut,
     Moon,
     Smartphone,
@@ -52,6 +51,17 @@ export function CashflowShell({
 
     useEffect(() => {
         setLiveState(loadCashflowState());
+
+        // Ensure browser PWA manifest & favicon always point to standalone CashFlow
+        if (typeof document !== "undefined") {
+            document.title = "CashFlow — Daily Cash & Lending Register";
+            const manifestLink = document.querySelector('link[rel="manifest"]');
+            if (manifestLink) {
+                manifestLink.setAttribute("href", "/cashflow-manifest.webmanifest");
+            }
+            const iconLinks = document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]');
+            iconLinks.forEach((el) => el.setAttribute("href", "/cashflow-icon.svg"));
+        }
 
         // Ask for notification permission immediately on page open (and on first tap if browser requires gesture)
         const askNotifPermission = () => {
@@ -191,14 +201,14 @@ export function CashflowShell({
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
                     {/* Brand + Role */}
                     <Link
-                        href={showNav ? "/automation/cashflow/daily" : "/automation"}
+                        href={showNav ? "/automation/cashflow/daily" : "/automation/cashflow"}
                         className="flex items-center gap-2.5"
                     >
-                        <div
-                            className={`flex h-9 w-9 items-center justify-center rounded-xl ${roleBadgeColors}`}
-                        >
-                            <Landmark className="h-5 w-5" />
-                        </div>
+                        <img
+                            src="/cashflow-icon.svg"
+                            alt="CashFlow"
+                            className="h-9 w-9 rounded-xl shadow-sm"
+                        />
                         <div className="flex items-center gap-2">
                             <span className="text-base font-semibold tracking-tight">
                                 {t.appTitle}
@@ -312,9 +322,10 @@ export function CashflowShell({
                             </motion.span>
                         </button>
 
-                        {showNav ? (
+                        {showNav && (
                             <Link
                                 href="/automation/cashflow"
+                                onClick={() => onUpdateSession({ loggedIn: false })}
                                 className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
                                     isDark
                                         ? "border-white/10 bg-white/[0.05] hover:bg-white/[0.1]"
@@ -323,17 +334,6 @@ export function CashflowShell({
                                 title={t.signOut}
                             >
                                 <LogOut className="h-3.5 w-3.5" />
-                            </Link>
-                        ) : (
-                            <Link
-                                href="/automation"
-                                className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                                    isDark
-                                        ? "border-white/10 bg-white/[0.05] hover:bg-white/[0.1]"
-                                        : "border-black/10 bg-white hover:bg-black/[0.04]"
-                                }`}
-                            >
-                                {t.backToHub}
                             </Link>
                         )}
                     </div>

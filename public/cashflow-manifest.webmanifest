@@ -1,0 +1,20 @@
+{
+  "id": "/automation/cashflow/",
+  "name": "CashFlow",
+  "short_name": "CashFlow",
+  "description": "Simple, offline-ready micro-lending daily cash register, customer KYC, EMI calculator, and branch analytics.",
+  "start_url": "/automation/cashflow/",
+  "scope": "/automation/cashflow/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1a73e8",
+  "icons": [
+    {
+      "src": "/cashflow-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
