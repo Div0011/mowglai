@@ -64,7 +64,13 @@ export default function CashflowReportsPage() {
         return { cells, rms, maxBar };
     }, [state, session.role, session.cellCode]);
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="reports">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     if (session.role === "AGENT") {
         return (

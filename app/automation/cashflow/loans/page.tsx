@@ -60,7 +60,13 @@ export default function CashflowLoansPage() {
         });
     }, [principal, rate, tenure, freq, model]);
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="loans">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const handleDisburse = (e: React.FormEvent) => {
         e.preventDefault();

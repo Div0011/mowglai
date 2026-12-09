@@ -199,7 +199,13 @@ function CashflowDailyContent() {
         };
     }, [state, todayStr, session.agentId, session.cellCode]);
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="daily">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const openedCustomer = openCustomerId
         ? state.customers.find((c) => c.customerId === openCustomerId) || null

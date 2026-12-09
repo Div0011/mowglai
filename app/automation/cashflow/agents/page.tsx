@@ -31,7 +31,13 @@ export default function CashflowAgentsPage() {
     const t = COPY[session.lang];
     const isDark = session.theme === "dark";
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="agents">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const isAllowed = session.role === "ADMIN" || session.role === "SUB_ADMIN";
 

@@ -123,7 +123,13 @@ function CustomerProfileContent() {
         return previewPaymentImpact(primaryLoan, primaryBalance, amt);
     }, [primaryLoan, primaryBalance, payAmount]);
 
-    if (!ready || !state || !customer) return null;
+    if (!ready || !state || !customer) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="customers">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     // Strict Isolation: Agent sees only assigned; Sub-Admin sees only their branch
     const isUnauthorized =

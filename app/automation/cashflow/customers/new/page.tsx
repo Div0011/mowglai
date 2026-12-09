@@ -91,7 +91,13 @@ function NewCustomerContent() {
         });
     }, [principalInr, annualRatePct, tenureCount, frequency, model]);
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="customers">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();

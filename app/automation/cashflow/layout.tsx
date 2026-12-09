@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { CashflowThemeBackdrop } from "@/components/cashflow/CashflowThemeBackdrop";
 
 export const metadata: Metadata = {
     title: {
@@ -31,5 +32,5 @@ export const viewport: Viewport = {
 };
 
 export default function CashflowLayout({ children }: { children: React.ReactNode }) {
-    return children;
+    return <CashflowThemeBackdrop>{children}</CashflowThemeBackdrop>;
 }

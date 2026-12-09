@@ -19,7 +19,13 @@ export default function CashflowSignInPage() {
     const t = COPY[session.lang];
     const isDark = session.theme === "dark";
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} showNav={false}>
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();

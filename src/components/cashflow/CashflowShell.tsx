@@ -50,6 +50,12 @@ export function CashflowShell({
     const [liveState, setLiveState] = useState<CashflowState | null>(null);
 
     useEffect(() => {
+        if (typeof document !== "undefined") {
+            document.body.style.backgroundColor = isDark ? "#111214" : "#f4f6f9";
+        }
+    }, [isDark]);
+
+    useEffect(() => {
         setLiveState(loadCashflowState());
 
         // Ensure browser PWA manifest & favicon always point to standalone CashFlow
@@ -121,6 +127,9 @@ export function CashflowShell({
 
     const toggleTheme = () => {
         const next: CashflowTheme = session.theme === "light" ? "dark" : "light";
+        if (typeof document !== "undefined") {
+            document.body.style.backgroundColor = next === "dark" ? "#111214" : "#f4f6f9";
+        }
         onUpdateSession({ theme: next });
     };
 
@@ -356,9 +365,9 @@ export function CashflowShell({
             {/* Smooth Animated Page Content */}
             <motion.main
                 key={activeTab}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0.9, y: 3 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
+                transition={{ duration: 0.14, ease: "easeOut" }}
                 className="mx-auto max-w-5xl px-4 py-6 sm:px-6"
             >
                 {children}

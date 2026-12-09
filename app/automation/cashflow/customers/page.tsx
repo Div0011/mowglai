@@ -13,7 +13,13 @@ export default function CashflowCustomersPage() {
     const t = COPY[session.lang];
     const isDark = session.theme === "dark";
 
-    if (!ready || !state) return null;
+    if (!ready || !state) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="customers">
+                <div className="min-h-[60vh]" />
+            </CashflowShell>
+        );
+    }
 
     const visibleCustomers = state.customers.filter((c) => {
         if (session.role === "AGENT") return c.allocatedAgentId === session.agentId;
