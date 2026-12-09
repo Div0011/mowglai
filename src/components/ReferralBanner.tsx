@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ReferralModal from "./ReferralModal";
 
@@ -13,6 +14,8 @@ const HERO_SCROLL_THRESHOLD = 100;
 const SIDE_TAB_THRESHOLD = 150;
 
 const ReferralBanner = () => {
+    const pathname = usePathname();
+    const isCashflow = pathname?.startsWith("/automation/cashflow") ?? false;
     const [showButton, setShowButton] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
@@ -30,6 +33,7 @@ const ReferralBanner = () => {
     }, []);
 
     React.useEffect(() => {
+        if (isCashflow) return;
         let rAF = 0;
         const handleScroll = () => {
             if (!rAF) {
@@ -61,7 +65,9 @@ const ReferralBanner = () => {
             window.removeEventListener("scroll", handleScroll);
             if (rAF) cancelAnimationFrame(rAF);
         };
-    }, []);
+    }, [isCashflow]);
+
+    if (isCashflow) return null;
 
     return (
         <>
