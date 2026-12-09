@@ -357,8 +357,21 @@ export function createAgentOrSubAdminAccount(
     if (input.password.length < 4) {
         return { ok: false, error: "Password must be at least 4 characters." };
     }
+    const cleanName = input.fullName.trim().toLowerCase();
+    if (cleanName.length < 2) {
+        return { ok: false, error: "Full name must be at least 2 characters." };
+    }
     if (state.users.some((u) => u.username.toLowerCase() === cleanUsername)) {
         return { ok: false, error: `Login ID "${cleanUsername}" already exists.` };
+    }
+    if (
+        state.users.some((u) => u.fullName.trim().toLowerCase() === cleanName) ||
+        state.agents.some((a) => a.name.trim().toLowerCase() === cleanName)
+    ) {
+        return {
+            ok: false,
+            error: `A team member named "${input.fullName.trim()}" already exists. Use a unique name.`,
+        };
     }
 
     const now = new Date().toISOString();
@@ -543,13 +556,32 @@ export function createImmutableCustomer(
         return { ok: false, error: "Aadhaar must be exactly 12 digits." };
     }
     const hash = simpleHash(digits);
-    const duplicate = state.customers.find(
-        (c) => c.aadhaarDigitsHash === hash && c.clientStatus !== "SUPERSEDED"
+    const activeCustomers = state.customers.filter(
+        (c) => c.clientStatus !== "SUPERSEDED" && c.customerId !== input.parentCustomerId
     );
-    if (duplicate && !input.parentCustomerId) {
+    const dupAadhaar = activeCustomers.find((c) => c.aadhaarDigitsHash === hash);
+    if (dupAadhaar) {
         return {
             ok: false,
-            error: `Active Customer ID ${duplicate.customerId} already exists for this Aadhaar. Void/Supersede it first if correcting a mistake.`,
+            error: `Active Customer ID ${dupAadhaar.customerId} already exists for this Aadhaar.`,
+        };
+    }
+
+    const normName = input.fullName.trim().toLowerCase();
+    const dupName = activeCustomers.find((c) => c.fullName.trim().toLowerCase() === normName);
+    if (dupName) {
+        return {
+            ok: false,
+            error: `Customer "${input.fullName.trim()}" (${dupName.customerId}) already exists. Use a unique full name.`,
+        };
+    }
+
+    const normEmail = input.email.trim().toLowerCase();
+    const dupEmail = activeCustomers.find((c) => c.email.trim().toLowerCase() === normEmail);
+    if (dupEmail) {
+        return {
+            ok: false,
+            error: `Email "${input.email.trim()}" is already registered to ${dupEmail.customerId}.`,
         };
     }
 

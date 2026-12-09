@@ -139,8 +139,19 @@ function NewCustomerContent() {
         }
 
         setState(res.state);
-        // Redirect to Home Page (/daily) with the new customer profile open
-        router.push(`/automation/cashflow/daily?customer=${encodeURIComponent(res.customer.customerId)}`);
+        setFullName("");
+        setAadhaarRaw("");
+        setEmail("");
+        setStreetAddress("");
+        setCity("");
+        setStateName("");
+        setPincode("");
+        setFacePhoto(undefined);
+        setIdPhoto(undefined);
+        // Replace history so the Add Customer screen is removed once created
+        router.replace(
+            `/automation/cashflow/daily?customer=${encodeURIComponent(res.customer.customerId)}`
+        );
     };
 
     const cardCls = isDark
