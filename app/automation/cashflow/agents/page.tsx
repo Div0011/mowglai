@@ -299,19 +299,26 @@ export default function CashflowAgentsPage() {
                                         {u.active ? t.activeBadge : t.disabledBadge}
                                     </span>
 
-                                    {u.role !== "ADMIN" && (
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setState(toggleAccountActive(state, u.id))
-                                            }
-                                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                                                isDark ? "border-white/15" : "border-black/15"
-                                            }`}
-                                        >
-                                            {u.active ? t.disableAccount : t.enableAccount}
-                                        </button>
-                                    )}
+                                    {u.role !== "ADMIN" &&
+                                        (session.role === "ADMIN" || u.role === "AGENT") && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setState(toggleAccountActive(state, u.id))
+                                                }
+                                                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                                                    u.active
+                                                        ? isDark
+                                                            ? "border-[#f28b82]/40 text-[#f28b82] hover:bg-[#f28b82]/10"
+                                                            : "border-[#d93025]/40 text-[#c5221f] hover:bg-[#fce8e6]"
+                                                        : isDark
+                                                          ? "border-[#81c995]/40 text-[#81c995] hover:bg-[#81c995]/10"
+                                                          : "border-[#1e8e3e]/40 text-[#137333] hover:bg-[#e6f4ea]"
+                                                }`}
+                                            >
+                                                {u.active ? t.disableAccount : t.enableAccount}
+                                            </button>
+                                        )}
                                 </div>
                             </div>
                         ))}

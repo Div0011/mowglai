@@ -16,6 +16,7 @@ import {
     Users,
     Wallet,
 } from "lucide-react";
+import { CashflowCharts } from "@/components/cashflow/CashflowCharts";
 import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
@@ -544,6 +545,20 @@ export default function CashflowDailyPage() {
                         </div>
                     )}
 
+                    {/* Graphical Charts for Sub-Admin (Branch Scoped) */}
+                    <CashflowCharts
+                        transactions={state.transactions.filter(
+                            (tx) => tx.cellCode === session.cellCode
+                        )}
+                        loans={state.loans.filter((l) => {
+                            const cust = state.customers.find((c) => c.customerId === l.customerId);
+                            return cust?.cellCode === session.cellCode;
+                        })}
+                        isDark={isDark}
+                        lang={session.lang}
+                        scopeLabel={session.cellCode}
+                    />
+
                     {/* Branch Agents */}
                     <div className={`rounded-2xl border p-5 ${cardCls}`}>
                         <h2 className="mb-3 text-base font-semibold">{t.branchAgents}</h2>
@@ -702,6 +717,14 @@ export default function CashflowDailyPage() {
                             <p className="mt-2 text-2xl font-semibold">{metrics.recoveryPct}%</p>
                         </div>
                     </div>
+
+                    {/* Graphical Charts for Admin (All Branches) */}
+                    <CashflowCharts
+                        transactions={state.transactions}
+                        loans={state.loans}
+                        isDark={isDark}
+                        lang={session.lang}
+                    />
 
                     {/* Branch Progress + 3 Simple Action Tiles */}
                     <div className="grid gap-6 lg:grid-cols-12">

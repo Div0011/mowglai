@@ -31,7 +31,11 @@ export function useCashflowApp() {
             const userAcc = st.users.find(
                 (u) =>
                     (sess.username && u.username.toLowerCase() === sess.username.toLowerCase()) ||
-                    (sess.role === "AGENT" && u.agentId === sess.agentId)
+                    (sess.role === "AGENT" && u.agentId === sess.agentId) ||
+                    (sess.role === "SUB_ADMIN" &&
+                        u.role === "SUB_ADMIN" &&
+                        u.cellCode === sess.cellCode &&
+                        u.fullName === sess.userName)
             );
             if (userAcc && !userAcc.active) {
                 const loggedOut: CashflowSession = { ...sess, loggedIn: false };

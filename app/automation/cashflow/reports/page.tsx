@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BarChart3, Building2, Download, Plus, Users } from "lucide-react";
+import { CashflowCharts } from "@/components/cashflow/CashflowCharts";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import { formatInrFromPaise } from "@/lib/cashflow/math";
@@ -124,6 +125,29 @@ export default function CashflowReportsPage() {
                         {t.exportCsv}
                     </button>
                 </div>
+            </div>
+
+            <div className="mb-6">
+                <CashflowCharts
+                    transactions={
+                        session.role === "SUB_ADMIN"
+                            ? state.transactions.filter((tx) => tx.cellCode === session.cellCode)
+                            : state.transactions
+                    }
+                    loans={
+                        session.role === "SUB_ADMIN"
+                            ? state.loans.filter((l) => {
+                                  const cust = state.customers.find(
+                                      (c) => c.customerId === l.customerId
+                                  );
+                                  return cust?.cellCode === session.cellCode;
+                              })
+                            : state.loans
+                    }
+                    isDark={isDark}
+                    lang={session.lang}
+                    scopeLabel={session.role === "SUB_ADMIN" ? session.cellCode : undefined}
+                />
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12">
