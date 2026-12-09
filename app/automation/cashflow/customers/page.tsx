@@ -57,6 +57,9 @@ export default function CashflowCustomersPage() {
                 </div>
 
                 <div className="divide-y divide-inherit">
+                    {visibleCustomers.length === 0 && (
+                        <p className={`p-8 text-center text-sm ${mutedCls}`}>{t.noLogsYet}</p>
+                    )}
                     {visibleCustomers.map((c) => {
                         const voided = c.clientStatus === "SUPERSEDED";
                         const custLoans = state.loans.filter((l) => l.customerId === c.customerId);

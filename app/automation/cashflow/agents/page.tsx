@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Copy, Shield, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Copy, KeyRound, Shield, UserPlus } from "lucide-react";
 import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import {
+    changeUserPassword,
     createAgentOrSubAdminAccount,
     toggleAccountActive,
 } from "@/lib/cashflow/store";
@@ -22,6 +23,9 @@ export default function CashflowAgentsPage() {
     const [createdCreds, setCreatedCreds] = useState<{ username: string; password: string } | null>(
         null
     );
+    const [curPass, setCurPass] = useState("");
+    const [newPass, setNewPass] = useState("");
+    const [passMsg, setPassMsg] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const t = COPY[session.lang];
@@ -91,6 +95,22 @@ export default function CashflowAgentsPage() {
         setUsername("");
         setPassword("");
         setSelectedCustomers([]);
+    };
+
+    const handleChangePassword = (e: React.FormEvent) => {
+        e.preventDefault();
+        setError(null);
+        setPassMsg(null);
+        const res = changeUserPassword(state, session.username || "admin", curPass, newPass);
+        if (!res.ok) {
+            setError(res.error);
+            return;
+        }
+        setState(res.state);
+        setCurPass("");
+        setNewPass("");
+        setPassMsg("Password updated.");
+        setTimeout(() => setPassMsg(null), 3000);
     };
 
     const visibleUsers =
@@ -332,6 +352,50 @@ export default function CashflowAgentsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Change My Password Card */}
+            <form
+                onSubmit={handleChangePassword}
+                className={`mt-6 max-w-md space-y-3 rounded-2xl border p-5 ${cardCls}`}
+            >
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <KeyRound className={`h-4 w-4 ${isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"}`} />
+                        <h2 className="text-sm font-semibold">Change My Password ({session.username})</h2>
+                    </div>
+                    {passMsg && (
+                        <span className="text-xs font-medium text-[#1e8e3e]">{passMsg}</span>
+                    )}
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                    <input
+                        type="password"
+                        placeholder="Current Password"
+                        value={curPass}
+                        onChange={(e) => setCurPass(e.target.value)}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs ${inputCls}`}
+                        required
+                    />
+                    <input
+                        type="password"
+                        placeholder="New Password"
+                        value={newPass}
+                        onChange={(e) => setNewPass(e.target.value)}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs ${inputCls}`}
+                        required
+                    />
+                </div>
+                <button
+                    type="submit"
+                    className={`rounded-xl px-4 py-2 text-xs font-medium transition ${
+                        isDark
+                            ? "bg-white/10 text-white hover:bg-white/15"
+                            : "bg-black/5 text-[#202124] hover:bg-black/10"
+                    }`}
+                >
+                    Update Password
+                </button>
+            </form>
         </CashflowShell>
     );
 }

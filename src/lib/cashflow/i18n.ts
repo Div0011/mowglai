@@ -18,10 +18,10 @@ const SESSION_KEY = "mowglai_cashflow_session_v1";
 
 export const DEFAULT_SESSION: CashflowSession = {
     role: "AGENT",
-    username: "vikram",
-    userName: "Vikram Singh",
-    agentId: "agent-1",
-    cellCode: "NCR-01",
+    username: "",
+    userName: "",
+    agentId: "",
+    cellCode: "MAIN-01",
     lang: "en",
     theme: "light",
     loggedIn: false,

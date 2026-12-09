@@ -299,7 +299,19 @@ function CashflowDailyContent() {
                     </div>
 
                     {/* Big One-Tap Collect Box */}
-                    <form onSubmit={handleCollect} className={`space-y-4 rounded-2xl border p-5 ${cardCls}`}>
+                    {activeLoans.length === 0 ? (
+                        <div className={`rounded-2xl border p-6 text-center ${cardCls}`}>
+                            <p className={`text-sm ${mutedCls}`}>{t.noEntriesToday}</p>
+                            <Link
+                                href="/automation/cashflow/customers/new"
+                                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white"
+                            >
+                                <Plus className="h-4 w-4" />
+                                {t.addCustomer}
+                            </Link>
+                        </div>
+                    ) : (
+                        <form onSubmit={handleCollect} className={`space-y-4 rounded-2xl border p-5 ${cardCls}`}>
                         <div className="flex items-center justify-between">
                             <h2 className="text-base font-semibold">{t.quickCollectTitle}</h2>
                             {savedMsg && (
@@ -390,6 +402,7 @@ function CashflowDailyContent() {
                             {t.collectNow} {amountInr ? `₹${amountInr}` : ""}
                         </button>
                     </form>
+                    )}
 
                     {/* Tap-to-Fill Client Checklist */}
                     <div className={`overflow-hidden rounded-2xl border ${cardCls}`}>

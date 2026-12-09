@@ -108,8 +108,9 @@ export interface CashflowState {
     lastSyncedAt: string;
 }
 
-const STORAGE_KEY = "mowglai_micro_lending_cashflow_v1";
-const CHANNEL_NAME = "mowglai_cashflow_realtime_sync";
+const STORAGE_KEY = "cashflow_db_clean_v2";
+const LEGACY_STORAGE_KEY = "mowglai_micro_lending_cashflow_v1";
+const CHANNEL_NAME = "cashflow_realtime_sync_v2";
 
 function simpleHash(val: string): string {
     let h = 2166136261;
@@ -131,45 +132,10 @@ const DEFAULT_USERS: UserAccount[] = [
         passwordHash: hashPassword("admin123"),
         fullName: "Owner Admin",
         role: "ADMIN",
-        cellCode: "NCR-01",
+        cellCode: "MAIN-01",
         active: true,
         createdAt: "2026-01-01T09:00:00.000Z",
         createdBy: "SYSTEM",
-    },
-    {
-        id: "usr-sub-1",
-        username: "subadmin",
-        passwordHash: hashPassword("sub123"),
-        fullName: "Aarav Mehta",
-        role: "SUB_ADMIN",
-        cellCode: "NCR-01",
-        active: true,
-        createdAt: "2026-01-01T09:05:00.000Z",
-        createdBy: "admin",
-    },
-    {
-        id: "usr-agent-1",
-        username: "vikram",
-        passwordHash: hashPassword("agent123"),
-        fullName: "Vikram Singh",
-        role: "AGENT",
-        cellCode: "NCR-01",
-        agentId: "agent-1",
-        active: true,
-        createdAt: "2026-01-02T09:00:00.000Z",
-        createdBy: "admin",
-    },
-    {
-        id: "usr-agent-2",
-        username: "rohit",
-        passwordHash: hashPassword("agent123"),
-        fullName: "Rohit Verma",
-        role: "AGENT",
-        cellCode: "MUM-02",
-        agentId: "agent-2",
-        active: true,
-        createdAt: "2026-01-02T09:10:00.000Z",
-        createdBy: "admin",
     },
 ];
 
@@ -184,98 +150,18 @@ export function validateAadhaar(raw: string): boolean {
 }
 
 const DEFAULT_STATE: CashflowState = (() => {
-    const sampleLoan = calculateLoanSchedule({
-        principalInr: 5000,
-        annualRatePct: 24,
-        tenureCount: 365,
-        frequency: "DAILY",
-        model: "FLAT",
-    });
     const now = new Date().toISOString();
     return {
         cells: [
-            { id: "cell-1", code: "NCR-01", name: "Delhi NCR & Noida Cell", subAdminName: "Ajay Ahlawat" },
-            { id: "cell-2", code: "KAN-02", name: "Kanpur Central Cell", subAdminName: "Amit Sharma" },
+            { id: "cell-1", code: "MAIN-01", name: "Main Branch", subAdminName: "Owner Admin" },
         ],
-        agents: [
-            { id: "agent-1", name: "Ravi Kumar", cellCode: "NCR-01", rmName: "Ajay Ahlawat" },
-            { id: "agent-2", name: "Suresh Verma", cellCode: "NCR-01", rmName: "Ajay Ahlawat" },
-            { id: "agent-3", name: "Vikram Patel", cellCode: "KAN-02", rmName: "Amit Sharma" },
-        ],
-        customers: [
-            {
-                customerId: "ML-2026-NCR-0001",
-                fullName: "Ramesh Kumar",
-                aadhaarMasked: "XXXX-XXXX-4821",
-                aadhaarDigitsHash: simpleHash("987654324821"),
-                email: "ramesh.k@example.com",
-                address: "Sector 62, Noida, UP",
-                cellCode: "NCR-01",
-                rmName: "Ajay Ahlawat",
-                allocatedAgentId: "agent-1",
-                clientStatus: "ACTIVE",
-                createdAt: now,
-            },
-        ],
-        loans: [
-            {
-                id: "loan-1",
-                customerId: "ML-2026-NCR-0001",
-                principalPaise: sampleLoan.principalPaise,
-                annualRatePct: 24,
-                interestModel: "FLAT",
-                frequency: "DAILY",
-                totalInstallments: sampleLoan.totalInstallments,
-                totalInterestPaise: sampleLoan.totalInterestPaise,
-                totalPayablePaise: sampleLoan.totalPayablePaise,
-                installmentPaise: sampleLoan.installmentPaise,
-                collectedPaise: sampleLoan.installmentPaise * 15,
-                status: "ACTIVE",
-                createdAt: now,
-            },
-        ],
-        transactions: [
-            {
-                id: "tx-1",
-                loanId: "loan-1",
-                customerId: "ML-2026-NCR-0001",
-                agentId: "agent-1",
-                agentName: "Ravi Kumar",
-                cellCode: "NCR-01",
-                txType: "DISBURSEMENT",
-                amountPaise: sampleLoan.principalPaise,
-                note: "Initial ₹5,000 cash disbursement (365 daily EMI)",
-                recordedAt: now,
-            },
-            {
-                id: "tx-2",
-                loanId: "loan-1",
-                customerId: "ML-2026-NCR-0001",
-                agentId: "agent-1",
-                agentName: "Ravi Kumar",
-                cellCode: "NCR-01",
-                txType: "COLLECTION",
-                amountPaise: sampleLoan.installmentPaise * 15,
-                note: "15 daily installments collected",
-                recordedAt: now,
-            },
-        ],
+        agents: [],
+        customers: [],
+        loans: [],
+        transactions: [],
         users: DEFAULT_USERS,
-        notifications: [
-            {
-                id: "ntf-init-1",
-                kind: "COLLECTION_RECEIPT",
-                title: "Receipt: 15 daily installments from Ramesh Kumar",
-                detail: "Collected by Ravi Kumar • NCR-01",
-                amountPaise: sampleLoan.installmentPaise * 15,
-                customerId: "ML-2026-NCR-0001",
-                cellCode: "NCR-01",
-                actorName: "Ravi Kumar",
-                createdAt: now,
-                read: false,
-            },
-        ],
-        seqCounter: 1,
+        notifications: [],
+        seqCounter: 0,
         pendingSyncCount: 0,
         lastSyncedAt: now,
     };
@@ -284,6 +170,10 @@ const DEFAULT_STATE: CashflowState = (() => {
 export function loadCashflowState(): CashflowState {
     if (typeof window === "undefined") return DEFAULT_STATE;
     try {
+        // Purge any previous demo dataset on first load of clean v2 DB
+        if (localStorage.getItem(LEGACY_STORAGE_KEY)) {
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+        }
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
@@ -457,6 +347,30 @@ export function toggleAccountActive(
     };
     saveCashflowState(next);
     return next;
+}
+
+export function changeUserPassword(
+    state: CashflowState,
+    username: string,
+    currentPassword: string,
+    newPassword: string
+): { ok: true; state: CashflowState } | { ok: false; error: string } {
+    if (newPassword.length < 4) {
+        return { ok: false, error: "New password must be at least 4 characters." };
+    }
+    const clean = username.trim().toLowerCase();
+    const user = state.users.find((u) => u.username.toLowerCase() === clean);
+    if (!user || user.passwordHash !== hashPassword(currentPassword)) {
+        return { ok: false, error: "Current password is incorrect." };
+    }
+    const next: CashflowState = {
+        ...state,
+        users: state.users.map((u) =>
+            u.id === user.id ? { ...u, passwordHash: hashPassword(newPassword) } : u
+        ),
+    };
+    saveCashflowState(next);
+    return { ok: true, state: next };
 }
 
 export function markNotificationsRead(state: CashflowState): CashflowState {
@@ -794,9 +708,13 @@ export function recordCashCollection(
         note?: string;
     }
 ): CashflowState {
-    const amountPaise = Math.max(0, Math.round(input.amountInr * 100));
+    const rawAmountPaise = Math.max(0, Math.round(input.amountInr * 100));
     const loan = state.loans.find((l) => l.id === input.loanId);
-    if (!loan || loan.status === "CLOSED" || amountPaise <= 0) return state;
+    if (!loan || loan.status === "CLOSED" || rawAmountPaise <= 0) return state;
+
+    const remainingDebtPaise = Math.max(0, loan.totalPayablePaise - loan.collectedPaise);
+    const amountPaise = Math.min(rawAmountPaise, remainingDebtPaise);
+    if (amountPaise <= 0) return state;
 
     const customer = state.customers.find((c) => c.customerId === loan.customerId);
     const agent = state.agents.find((a) => a.id === input.agentId);

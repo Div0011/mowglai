@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock } from "lucide-react";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import { authenticateAccount } from "@/lib/cashflow/store";
@@ -15,7 +15,6 @@ export default function CashflowSignInPage() {
     const [password, setPassword] = useState("");
     const [showPass, setShowPass] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [showDemo, setShowDemo] = useState(false);
 
     const t = COPY[session.lang];
     const isDark = session.theme === "dark";
@@ -40,12 +39,6 @@ export default function CashflowSignInPage() {
             loggedIn: true,
         });
         router.push("/automation/cashflow/daily");
-    };
-
-    const fillDemo = (u: string, p: string) => {
-        setUsername(u);
-        setPassword(p);
-        setError(null);
     };
 
     const cardCls = isDark
@@ -98,7 +91,7 @@ export default function CashflowSignInPage() {
                             <input
                                 type="text"
                                 autoComplete="username"
-                                placeholder="admin / subadmin / vikram"
+                                placeholder="Login ID"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
                                 className={`w-full rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:border-[#1a73e8] ${inputCls}`}
@@ -143,62 +136,12 @@ export default function CashflowSignInPage() {
                         </button>
                     </div>
 
-                    {/* Discreet Demo Credentials Helper */}
-                    <div
-                        className={`mt-6 border-t pt-4 ${
-                            isDark ? "border-white/10" : "border-black/[0.08]"
-                        }`}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setShowDemo((p) => !p)}
-                            className={`flex w-full items-center justify-center gap-1.5 text-xs font-medium ${mutedCls} hover:opacity-80`}
-                        >
-                            <KeyRound className="h-3.5 w-3.5" />
-                            {t.demoAccounts}
-                        </button>
-
-                        {showDemo && (
-                            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
-                                <button
-                                    type="button"
-                                    onClick={() => fillDemo("admin", "admin123")}
-                                    className={`rounded-xl border p-2 transition ${
-                                        isDark
-                                            ? "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
-                                            : "border-black/10 bg-black/[0.02] hover:bg-black/[0.05]"
-                                    }`}
-                                >
-                                    <p className="font-semibold">{t.roleAdmin}</p>
-                                    <p className={mutedCls}>admin</p>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => fillDemo("subadmin", "sub123")}
-                                    className={`rounded-xl border p-2 transition ${
-                                        isDark
-                                            ? "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
-                                            : "border-black/10 bg-black/[0.02] hover:bg-black/[0.05]"
-                                    }`}
-                                >
-                                    <p className="font-semibold">{t.roleSubAdmin}</p>
-                                    <p className={mutedCls}>subadmin</p>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => fillDemo("vikram", "agent123")}
-                                    className={`rounded-xl border p-2 transition ${
-                                        isDark
-                                            ? "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
-                                            : "border-black/10 bg-black/[0.02] hover:bg-black/[0.05]"
-                                    }`}
-                                >
-                                    <p className="font-semibold">{t.roleAgent}</p>
-                                    <p className={mutedCls}>vikram</p>
-                                </button>
-                            </div>
-                        )}
-                    </div>
+                    {state.users.length === 1 && state.customers.length === 0 && (
+                        <p className={`mt-5 text-center text-[11px] ${mutedCls}`}>
+                            Initial Owner Setup: <span className="font-mono font-semibold">admin</span> /{" "}
+                            <span className="font-mono font-semibold">admin123</span>
+                        </p>
+                    )}
                 </form>
             </div>
         </CashflowShell>
