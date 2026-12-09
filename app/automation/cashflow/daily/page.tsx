@@ -7,11 +7,12 @@ import {
     ArrowRight,
     BarChart3,
     Building2,
-    Calculator,
     CheckCircle2,
     Download,
     IndianRupee,
+    Plus,
     TrendingUp,
+    UserCog,
     Users,
     Wallet,
 } from "lucide-react";
@@ -42,8 +43,21 @@ export default function CashflowDailyPage() {
 
     const activeLoans = useMemo(() => {
         if (!state) return [];
-        return state.loans.filter((l) => l.status !== "CLOSED");
-    }, [state]);
+        const openLoans = state.loans.filter((l) => l.status !== "CLOSED");
+        if (session.role === "AGENT") {
+            const myCustIds = new Set(
+                state.customers
+                    .filter(
+                        (c) =>
+                            c.allocatedAgentId === session.agentId &&
+                            c.clientStatus !== "SUPERSEDED"
+                    )
+                    .map((c) => c.customerId)
+            );
+            return openLoans.filter((l) => myCustIds.has(l.customerId));
+        }
+        return openLoans;
+    }, [state, session.role, session.agentId]);
 
     useEffect(() => {
         if (state && activeLoans.length > 0 && !loanId) {
@@ -85,6 +99,12 @@ export default function CashflowDailyPage() {
                 agentCollectedToday: 0,
                 branchCollectedToday: 0,
                 branchOverdue: 0,
+                branchUncollectedToday: 0,
+                agentUncollectedList: [] as Array<{
+                    agentId: string;
+                    agentName: string;
+                    pendingPaise: number;
+                }>,
                 branchProgress: [] as Array<{ code: string; name: string; pct: number; collected: number }>,
             };
         }
@@ -115,6 +135,37 @@ export default function CashflowDailyPage() {
             (c) => c.cellCode === session.cellCode && c.clientStatus === "OVERDUE"
         ).length;
 
+        // Sub-Admin Alert: compute how much is NOT collected today and from which agent
+        const branchAgentsList = state.agents.filter((a) => a.cellCode === session.cellCode);
+        const agentUncollectedList = branchAgentsList.map((ag) => {
+            const agCustIds = new Set(
+                state.customers
+                    .filter(
+                        (c) =>
+                            c.allocatedAgentId === ag.id &&
+                            c.cellCode === session.cellCode &&
+                            c.clientStatus !== "SUPERSEDED"
+                    )
+                    .map((c) => c.customerId)
+            );
+            const agLoans = state.loans.filter(
+                (l) => l.status !== "CLOSED" && agCustIds.has(l.customerId)
+            );
+            const expectedToday = agLoans.reduce((s, l) => s + l.installmentPaise, 0);
+            const collectedTodayByAg = todayTxs
+                .filter((tx) => tx.txType === "COLLECTION" && tx.agentId === ag.id)
+                .reduce((s, tx) => s + tx.amountPaise, 0);
+            return {
+                agentId: ag.id,
+                agentName: ag.name,
+                pendingPaise: Math.max(0, expectedToday - collectedTodayByAg),
+            };
+        });
+        const branchUncollectedToday = agentUncollectedList.reduce(
+            (s, a) => s + a.pendingPaise,
+            0
+        );
+
         const branchProgress = state.cells.map((cell) => {
             const custIds = new Set(
                 state.customers.filter((c) => c.cellCode === cell.code).map((c) => c.customerId)
@@ -134,6 +185,8 @@ export default function CashflowDailyPage() {
             agentCollectedToday,
             branchCollectedToday,
             branchOverdue,
+            branchUncollectedToday,
+            agentUncollectedList,
             branchProgress,
         };
     }, [state, todayStr, session.agentId, session.cellCode]);
@@ -383,6 +436,15 @@ export default function CashflowDailyPage() {
                             })}
                         </div>
                     </div>
+
+                    {/* Floating Bottom-Right Blue "+ Add Customer" Button for Agent */}
+                    <Link
+                        href="/automation/cashflow/customers?add=1"
+                        className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-[#1a73e8] px-4 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-[#1765cc] md:bottom-8 md:right-8"
+                    >
+                        <Plus className="h-4 w-4" />
+                        {t.addCustomer}
+                    </Link>
                 </div>
             )}
 
@@ -439,6 +501,48 @@ export default function CashflowDailyPage() {
                             <p className="mt-2 text-2xl font-semibold">{metrics.branchOverdue}</p>
                         </div>
                     </div>
+
+                    {/* Sub-Admin Alert: Not Collected Today & From Which Agent */}
+                    {metrics.branchUncollectedToday > 0 && (
+                        <div
+                            className={`rounded-2xl border p-4 ${
+                                isDark
+                                    ? "border-[#fdd663]/30 bg-[#fdd663]/10"
+                                    : "border-[#f9ab00]/40 bg-[#fef7e0]"
+                            }`}
+                        >
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <AlertCircle
+                                        className={`h-4 w-4 ${
+                                            isDark ? "text-[#fdd663]" : "text-[#b06000]"
+                                        }`}
+                                    />
+                                    <h2 className="text-sm font-semibold">{t.pendingTodayAlert}</h2>
+                                </div>
+                                <span className="text-sm font-bold">
+                                    {formatInrFromPaise(metrics.branchUncollectedToday)}
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {metrics.agentUncollectedList
+                                    .filter((a) => a.pendingPaise > 0)
+                                    .map((a) => (
+                                        <span
+                                            key={a.agentId}
+                                            className={`rounded-full px-3 py-1 text-xs font-medium ${
+                                                isDark
+                                                    ? "bg-black/30 text-[#fdd663]"
+                                                    : "bg-white/80 text-[#b06000]"
+                                            }`}
+                                        >
+                                            {a.agentName}: {formatInrFromPaise(a.pendingPaise)}{" "}
+                                            {t.uncollectedToday}
+                                        </span>
+                                    ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Branch Agents */}
                     <div className={`rounded-2xl border p-5 ${cardCls}`}>
@@ -661,14 +765,14 @@ export default function CashflowDailyPage() {
                             </Link>
 
                             <Link
-                                href="/automation/cashflow/loans"
+                                href="/automation/cashflow/agents"
                                 className={`flex items-center justify-between rounded-2xl border p-4 transition ${cardCls}`}
                             >
                                 <div className="flex items-center gap-3">
-                                    <Calculator className={`h-5 w-5 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
+                                    <UserCog className={`h-5 w-5 ${isDark ? "text-[#81c995]" : "text-[#1e8e3e]"}`} />
                                     <div>
-                                        <p className="text-sm font-medium">{t.openLoans}</p>
-                                        <p className={`text-xs ${mutedCls}`}>{t.openLoansDesc}</p>
+                                        <p className="text-sm font-medium">{t.agentsTitle}</p>
+                                        <p className={`text-xs ${mutedCls}`}>{t.agentsSubtitle}</p>
                                     </div>
                                 </div>
                                 <ArrowRight className={`h-4 w-4 ${mutedCls}`} />
@@ -740,6 +844,15 @@ export default function CashflowDailyPage() {
                             })}
                         </div>
                     </div>
+
+                    {/* Floating Bottom-Right Blue "+ Add Customer" Button for Agent */}
+                    <Link
+                        href="/automation/cashflow/customers?add=1"
+                        className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-[#1a73e8] px-4 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-[#1765cc] md:bottom-8 md:right-8"
+                    >
+                        <Plus className="h-4 w-4" />
+                        {t.addCustomer}
+                    </Link>
                 </div>
             )}
         </CashflowShell>

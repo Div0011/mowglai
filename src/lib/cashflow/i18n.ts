@@ -5,6 +5,7 @@ export type CashflowTheme = "light" | "dark";
 
 export interface CashflowSession {
     role: UserRole;
+    username: string;
     userName: string;
     agentId: string;
     cellCode: string;
@@ -17,6 +18,7 @@ const SESSION_KEY = "mowglai_cashflow_session_v1";
 
 export const DEFAULT_SESSION: CashflowSession = {
     role: "AGENT",
+    username: "vikram",
     userName: "Vikram Singh",
     agentId: "agent-1",
     cellCode: "NCR-01",
@@ -151,6 +153,20 @@ export const COPY = {
         pendingSync: "pending sync",
         installApp: "Install App",
         backupDb: "Save Local DB",
+        // Structured Address, Integrated Loan, Alerts & Mobile Push
+        streetAddress: "House / Street / Locality",
+        cityLabel: "City",
+        stateLabel: "State",
+        pincodeLabel: "PIN Code",
+        loanDetailsTitle: "Loan & EMI Details (Optional)",
+        tookAmount: "Loan Taken",
+        paidAmount: "Paid",
+        pendingTodayAlert: "Not Collected Today (Branch Alert)",
+        uncollectedToday: "Not Taken Today",
+        enableMobileAlerts: "Mobile Alerts",
+        alertsEnabled: "Alerts On",
+        notAssignedError: "This customer is not assigned to your agent account.",
+        accountRemovedNotice: "Your account was disabled by Admin/Sub-Admin. All your past data is safely archived.",
         // Customers Page
         customersTitle: "Customers & Immutable KYC",
         customersSubtitle: "Aadhaar, email & address are locked once created. If wrong, void and make a new ID.",
@@ -319,6 +335,20 @@ export const COPY = {
         pendingSync: "सिंक बाकी",
         installApp: "ऐप इंस्टॉल करें",
         backupDb: "लोकल DB सेव",
+        // Structured Address, Integrated Loan, Alerts & Mobile Push
+        streetAddress: "मकान नंबर / गली / मोहल्ला",
+        cityLabel: "शहर",
+        stateLabel: "राज्य",
+        pincodeLabel: "पिन कोड",
+        loanDetailsTitle: "लोन और EMI विवरण (वैकल्पिक)",
+        tookAmount: "लिया गया लोन",
+        paidAmount: "जमा किया",
+        pendingTodayAlert: "आज की बकाया वसूली (ब्रांच अलर्ट)",
+        uncollectedToday: "आज नहीं मिला",
+        enableMobileAlerts: "मोबाइल अलर्ट",
+        alertsEnabled: "अलर्ट चालू",
+        notAssignedError: "यह ग्राहक आपके एजेंट अकाउंट को नहीं सौंपा गया है।",
+        accountRemovedNotice: "आपका अकाउंट एडमिन/सब-एडमिन द्वारा बंद कर दिया गया है। आपका सारा पुराना डेटा सुरक्षित है।",
         // Customers Page
         customersTitle: "ग्राहक और स्थायी KYC",
         customersSubtitle: "आधार, ईमेल और पता बनने के बाद बदले नहीं जा सकते। गलती होने पर नई ID बनाएं।",

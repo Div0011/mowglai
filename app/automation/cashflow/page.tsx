@@ -33,6 +33,7 @@ export default function CashflowSignInPage() {
         const acc = res.account;
         updateSession({
             role: acc.role,
+            username: acc.username,
             userName: acc.fullName,
             agentId: acc.agentId || state.agents[0]?.id || "agent-1",
             cellCode: acc.cellCode,

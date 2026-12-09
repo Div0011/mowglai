@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
     CashflowSession,
     DEFAULT_SESSION,
@@ -10,20 +11,44 @@ import {
 import { CashflowState, loadCashflowState, subscribeCashflowSync } from "./store";
 
 export function useCashflowApp() {
+    const router = useRouter();
+    const pathname = usePathname();
     const [state, setState] = useState<CashflowState | null>(null);
     const [session, setSession] = useState<CashflowSession>(DEFAULT_SESSION);
     const [ready, setReady] = useState(false);
 
     useEffect(() => {
-        setState(loadCashflowState());
-        setSession(loadCashflowSession());
+        const initialState = loadCashflowState();
+        const initialSession = loadCashflowSession();
+        setState(initialState);
+        setSession(initialSession);
         setReady(true);
+
+        const enforceActiveAccount = (st: CashflowState, sess: CashflowSession) => {
+            if (!sess.loggedIn) return;
+            // Skip auto-logout check on the login page itself
+            if (pathname === "/automation/cashflow" || pathname === "/automation/cashflow/") return;
+            const userAcc = st.users.find(
+                (u) =>
+                    (sess.username && u.username.toLowerCase() === sess.username.toLowerCase()) ||
+                    (sess.role === "AGENT" && u.agentId === sess.agentId)
+            );
+            if (userAcc && !userAcc.active) {
+                const loggedOut: CashflowSession = { ...sess, loggedIn: false };
+                saveCashflowSession(loggedOut);
+                setSession(loggedOut);
+                router.replace("/automation/cashflow?disabled=1");
+            }
+        };
+
+        enforceActiveAccount(initialState, initialSession);
 
         const unsub = subscribeCashflowSync((updated) => {
             setState(updated);
+            enforceActiveAccount(updated, loadCashflowSession());
         });
         return unsub;
-    }, []);
+    }, [pathname, router]);
 
     const updateSession = (patch: Partial<CashflowSession>) => {
         setSession((prev) => {

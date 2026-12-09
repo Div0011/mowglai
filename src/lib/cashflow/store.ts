@@ -24,7 +24,11 @@ export interface CashflowCustomer {
     aadhaarMasked: string; // Immutable: XXXX-XXXX-1234
     aadhaarDigitsHash: string; // Immutable duplicate guard
     email: string; // Immutable
-    address: string; // Immutable
+    address: string; // Immutable full formatted address
+    streetAddress?: string;
+    city?: string;
+    stateName?: string;
+    pincode?: string;
     facePhotoDataUrl?: string; // Customer live photo / face image
     idPhotoDataUrl?: string; // Aadhaar / Govt ID image
     cellCode: string;
@@ -439,6 +443,32 @@ export function markNotificationsRead(state: CashflowState): CashflowState {
     return next;
 }
 
+export function triggerDeviceNotification(title: string, body: string): void {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    try {
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistration().then((reg) => {
+                if (reg) {
+                    reg.showNotification(title, {
+                        body,
+                        icon: "/mowglai-logo-new.jpg",
+                        badge: "/mowglai-logo-new.jpg",
+                    }).catch(() => {
+                        new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+                    });
+                } else {
+                    new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+                }
+            });
+        } else {
+            new Notification(title, { body, icon: "/mowglai-logo-new.jpg" });
+        }
+    } catch {
+        // Ignore on unsupported mobile browsers
+    }
+}
+
 export function exportCashflowBackupJson(state: CashflowState): void {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -489,12 +519,23 @@ export function createImmutableCustomer(
         aadhaarRaw: string;
         email: string;
         address: string;
+        streetAddress?: string;
+        city?: string;
+        stateName?: string;
+        pincode?: string;
         cellCode: string;
         rmName: string;
         allocatedAgentId: string;
         facePhotoDataUrl?: string;
         idPhotoDataUrl?: string;
         parentCustomerId?: string;
+        initialLoan?: {
+            principalInr: number;
+            annualRatePct: number;
+            tenureCount: number;
+            frequency: RepaymentFrequency;
+            model: InterestModel;
+        };
     }
 ): { ok: true; state: CashflowState; customer: CashflowCustomer } | { ok: false; error: string } {
     const digits = input.aadhaarRaw.replace(/\D/g, "");
@@ -517,13 +558,30 @@ export function createImmutableCustomer(
     const customerId = `ML-${new Date().getFullYear()}-${cellShort}-${String(nextSeq).padStart(4, "0")}`;
 
     const now = new Date().toISOString();
+    const formattedAddress =
+        input.streetAddress || input.city || input.stateName || input.pincode
+            ? [
+                  input.streetAddress?.trim(),
+                  input.city?.trim(),
+                  input.stateName?.trim(),
+                  input.pincode?.trim() ? `- ${input.pincode.trim()}` : "",
+              ]
+                  .filter(Boolean)
+                  .join(", ")
+                  .replace(", - ", " - ")
+            : input.address.trim();
+
     const newCustomer: CashflowCustomer = {
         customerId,
         fullName: input.fullName.trim(),
         aadhaarMasked: maskAadhaar(digits),
         aadhaarDigitsHash: hash,
         email: input.email.trim(),
-        address: input.address.trim(),
+        address: formattedAddress,
+        streetAddress: input.streetAddress?.trim(),
+        city: input.city?.trim(),
+        stateName: input.stateName?.trim(),
+        pincode: input.pincode?.trim(),
         facePhotoDataUrl: input.facePhotoDataUrl,
         idPhotoDataUrl: input.idPhotoDataUrl,
         cellCode: input.cellCode,
@@ -544,11 +602,51 @@ export function createImmutableCustomer(
 
     const agentName =
         state.agents.find((a) => a.id === input.allocatedAgentId)?.name || "Field Agent";
+
+    let nextLoans = state.loans;
+    let nextTransactions = state.transactions;
+    let loanSummary = "";
+
+    if (input.initialLoan && input.initialLoan.principalInr > 0 && input.initialLoan.tenureCount > 0) {
+        const calc = calculateLoanSchedule(input.initialLoan);
+        const loanId = `loan-${Date.now()}`;
+        const loan: CashflowLoan = {
+            id: loanId,
+            customerId,
+            principalPaise: calc.principalPaise,
+            annualRatePct: input.initialLoan.annualRatePct,
+            interestModel: input.initialLoan.model,
+            frequency: input.initialLoan.frequency,
+            totalInstallments: calc.totalInstallments,
+            totalInterestPaise: calc.totalInterestPaise,
+            totalPayablePaise: calc.totalPayablePaise,
+            installmentPaise: calc.installmentPaise,
+            collectedPaise: 0,
+            status: "ACTIVE",
+            createdAt: now,
+        };
+        const tx: CashTransaction = {
+            id: `tx-${Date.now()}`,
+            loanId,
+            customerId,
+            agentId: input.allocatedAgentId,
+            agentName,
+            cellCode: newCustomer.cellCode,
+            txType: "DISBURSEMENT",
+            amountPaise: calc.principalPaise,
+            note: `Onboarded & Disbursed ₹${input.initialLoan.principalInr} @ ${input.initialLoan.annualRatePct}% (${input.initialLoan.frequency} × ${input.initialLoan.tenureCount})`,
+            recordedAt: now,
+        };
+        nextLoans = [loan, ...state.loans];
+        nextTransactions = [tx, ...state.transactions];
+        loanSummary = ` • Loan ₹${input.initialLoan.principalInr} @ ${input.initialLoan.annualRatePct}% (${input.initialLoan.frequency})`;
+    }
+
     const notif: OwnerNotification = {
         id: `ntf-${Date.now()}`,
         kind: "NEW_CUSTOMER",
-        title: `New Customer Verified: ${newCustomer.fullName}`,
-        detail: `ID ${customerId} • Aadhaar ${newCustomer.aadhaarMasked} • Branch ${newCustomer.cellCode}`,
+        title: `New Customer Report: ${newCustomer.fullName}`,
+        detail: `ID ${customerId} • Aadhaar ${newCustomer.aadhaarMasked} • ${newCustomer.city || newCustomer.cellCode}${loanSummary} • By ${agentName}`,
         customerId,
         cellCode: newCustomer.cellCode,
         actorName: agentName,
@@ -559,12 +657,15 @@ export function createImmutableCustomer(
     const nextState: CashflowState = {
         ...state,
         customers: [newCustomer, ...updatedCustomers],
+        loans: nextLoans,
+        transactions: nextTransactions,
         notifications: [notif, ...state.notifications].slice(0, 80),
         seqCounter: nextSeq,
         pendingSyncCount: isBrowserOffline() ? state.pendingSyncCount + 1 : 0,
         lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
     };
     saveCashflowState(nextState);
+    triggerDeviceNotification(notif.title, notif.detail);
     return { ok: true, state: nextState, customer: newCustomer };
 }
 
@@ -703,6 +804,7 @@ export function recordCashCollection(
         lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
     };
     saveCashflowState(nextState);
+    triggerDeviceNotification(notif.title, notif.detail);
     return nextState;
 }
 

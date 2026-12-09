@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
     BarChart3,
     Bell,
-    Calculator,
+    BellRing,
     CalendarCheck,
     Globe,
     Landmark,
@@ -54,9 +54,15 @@ export function CashflowShell({
     const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
     const [notifOpen, setNotifOpen] = useState(false);
     const [liveState, setLiveState] = useState<CashflowState | null>(null);
+    const [pushPerm, setPushPerm] = useState<NotificationPermission | "unsupported">("default");
 
     useEffect(() => {
         setLiveState(loadCashflowState());
+        if (typeof window !== "undefined" && "Notification" in window) {
+            setPushPerm(Notification.permission);
+        } else {
+            setPushPerm("unsupported");
+        }
 
         const checkNetwork = () => {
             if (!navigator.onLine) {
@@ -112,6 +118,12 @@ export function CashflowShell({
         setInstallPrompt(null);
     };
 
+    const handleEnablePush = async () => {
+        if (typeof window === "undefined" || !("Notification" in window)) return;
+        const perm = await Notification.requestPermission();
+        setPushPerm(perm);
+    };
+
     const roleLabel =
         session.role === "ADMIN"
             ? t.roleAdmin
@@ -146,13 +158,6 @@ export function CashflowShell({
             label: t.navCustomers,
             icon: Users,
             roles: ["ADMIN", "SUB_ADMIN", "AGENT"],
-        },
-        {
-            key: "loans" as const,
-            href: "/automation/cashflow/loans",
-            label: t.navLoans,
-            icon: Calculator,
-            roles: ["ADMIN", "AGENT"],
         },
         {
             key: "agents" as const,
@@ -319,6 +324,23 @@ export function CashflowShell({
                             >
                                 <Smartphone className="h-3.5 w-3.5" />
                                 <span className="hidden sm:inline">{t.installApp}</span>
+                            </button>
+                        )}
+
+                        {/* Native Mobile/Desktop Push Alerts Enable Button */}
+                        {showNav && pushPerm === "default" && (
+                            <button
+                                type="button"
+                                onClick={handleEnablePush}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
+                                    isDark
+                                        ? "border-white/10 bg-white/[0.05] text-[#fdd663] hover:bg-white/[0.1]"
+                                        : "border-black/10 bg-white text-[#b06000] hover:bg-black/[0.04]"
+                                }`}
+                                title={t.enableMobileAlerts}
+                            >
+                                <BellRing className="h-3.5 w-3.5" />
+                                <span className="hidden lg:inline">{t.enableMobileAlerts}</span>
                             </button>
                         )}
 

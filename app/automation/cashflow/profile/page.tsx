@@ -125,6 +125,31 @@ function CustomerProfileContent() {
 
     if (!ready || !state || !customer) return null;
 
+    // Strict Agent Isolation: an agent cannot view another agent's customer
+    const isUnauthorizedAgent =
+        session.role === "AGENT" && customer.allocatedAgentId !== session.agentId;
+
+    if (isUnauthorizedAgent) {
+        return (
+            <CashflowShell session={session} onUpdateSession={updateSession} activeTab="customers">
+                <div
+                    className={`mx-auto mt-10 max-w-md rounded-2xl border p-8 text-center ${
+                        isDark ? "border-white/10 bg-[#18191c]" : "border-black/10 bg-white"
+                    }`}
+                >
+                    <Lock className="mx-auto mb-3 h-7 w-7 opacity-60" />
+                    <p className="text-sm font-medium">{t.notAssignedError}</p>
+                    <Link
+                        href="/automation/cashflow/customers"
+                        className="mt-4 inline-block rounded-full bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white"
+                    >
+                        {t.backToDaily}
+                    </Link>
+                </div>
+            </CashflowShell>
+        );
+    }
+
     const assignedAgent = state.agents.find((a) => a.id === customer.allocatedAgentId);
 
     const handleRecordPayment = (e: React.FormEvent) => {
