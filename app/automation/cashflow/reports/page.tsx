@@ -5,7 +5,11 @@ import { BarChart3, Building2, Download, Plus, Users } from "lucide-react";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import { formatInrFromPaise } from "@/lib/cashflow/math";
-import { exportCashflowExcelCsv, saveCashflowState } from "@/lib/cashflow/store";
+import {
+    exportCashflowBackupJson,
+    exportCashflowExcelCsv,
+    saveCashflowState,
+} from "@/lib/cashflow/store";
 import { useCashflowApp } from "@/lib/cashflow/useCashflowApp";
 
 export default function CashflowReportsPage() {
@@ -94,18 +98,32 @@ export default function CashflowReportsPage() {
                     <h1 className="text-xl font-semibold sm:text-2xl">{t.reportsTitle}</h1>
                     <p className={`mt-0.5 text-sm ${mutedCls}`}>{t.reportsSubtitle}</p>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => exportCashflowExcelCsv(state)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition ${
-                        isDark
-                            ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed]"
-                            : "border-[#dadce0] bg-white text-[#202124]"
-                    }`}
-                >
-                    <Download className="h-4 w-4" />
-                    {t.exportCsv}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => exportCashflowBackupJson(state)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition ${
+                            isDark
+                                ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed]"
+                                : "border-[#dadce0] bg-white text-[#202124]"
+                        }`}
+                    >
+                        <Download className="h-4 w-4" />
+                        {t.backupDb}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => exportCashflowExcelCsv(state)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition ${
+                            isDark
+                                ? "border-[#3c4043] bg-[#292a2d] text-[#e8eaed]"
+                                : "border-[#dadce0] bg-white text-[#202124]"
+                        }`}
+                    >
+                        <Download className="h-4 w-4" />
+                        {t.exportCsv}
+                    </button>
+                </div>
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12">

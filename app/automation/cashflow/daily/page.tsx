@@ -15,6 +15,7 @@ import {
     Users,
     Wallet,
 } from "lucide-react";
+import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import {
@@ -242,25 +243,30 @@ export default function CashflowDailyPage() {
                             )}
                         </div>
 
-                        <select
+                        <CashflowSelect
                             value={loanId}
-                            onChange={(e) => {
-                                const id = e.target.value;
+                            isDark={isDark}
+                            onChange={(id) => {
                                 setLoanId(id);
                                 const found = state.loans.find((l) => l.id === id);
-                                if (found) setAmountInr((found.installmentPaise / 100).toFixed(2));
+                                if (found) {
+                                    const bal = computeLoanBalanceStatus(found, state.transactions);
+                                    const due =
+                                        bal.nextInstallmentDuePaise > 0
+                                            ? bal.nextInstallmentDuePaise
+                                            : found.installmentPaise;
+                                    setAmountInr((due / 100).toFixed(2));
+                                }
                             }}
-                            className={`w-full rounded-xl border px-3.5 py-3 text-sm ${inputCls}`}
-                        >
-                            {activeLoans.map((l) => {
+                            options={activeLoans.map((l) => {
                                 const cust = state.customers.find((c) => c.customerId === l.customerId);
-                                return (
-                                    <option key={l.id} value={l.id}>
-                                        {cust?.fullName || l.customerId} — {formatInrFromPaise(l.installmentPaise)}
-                                    </option>
-                                );
+                                return {
+                                    value: l.id,
+                                    label: cust?.fullName || l.customerId,
+                                    sublabel: `${l.customerId} • ${formatInrFromPaise(l.installmentPaise)} (${l.frequency})`,
+                                };
                             })}
-                        </select>
+                        />
 
                         <input
                             type="number"

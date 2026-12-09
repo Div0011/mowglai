@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Lock, ShieldAlert, UserPlus } from "lucide-react";
+import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
+import { PhotoCaptureInput } from "@/components/cashflow/PhotoCaptureInput";
 import { COPY } from "@/lib/cashflow/i18n";
 import {
     CashflowCustomer,
@@ -22,6 +24,8 @@ export default function CashflowCustomersPage() {
     const [cellCode, setCellCode] = useState("NCR-01");
     const [rmName, setRmName] = useState("Aarav Mehta");
     const [agentId, setAgentId] = useState("agent-1");
+    const [facePhoto, setFacePhoto] = useState<string | undefined>(undefined);
+    const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
     const [supersedeId, setSupersedeId] = useState<string | undefined>(undefined);
     const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -40,6 +44,8 @@ export default function CashflowCustomersPage() {
             cellCode,
             rmName,
             allocatedAgentId: agentId,
+            facePhotoDataUrl: facePhoto,
+            idPhotoDataUrl: idPhoto,
             parentCustomerId: supersedeId,
         });
         if (!res.ok) {
@@ -52,6 +58,8 @@ export default function CashflowCustomersPage() {
         setAadhaarRaw("");
         setEmail("");
         setAddress("");
+        setFacePhoto(undefined);
+        setIdPhoto(undefined);
         setSupersedeId(undefined);
     };
 
@@ -174,28 +182,26 @@ export default function CashflowCustomersPage() {
                         required
                     />
                     <div className="grid grid-cols-2 gap-3">
-                        <select
+                        <CashflowSelect
                             value={cellCode}
-                            onChange={(e) => setCellCode(e.target.value)}
-                            className={`rounded-xl border px-3 py-2.5 text-xs ${inputCls}`}
-                        >
-                            {state.cells.map((c) => (
-                                <option key={c.id} value={c.code}>
-                                    {c.code}
-                                </option>
-                            ))}
-                        </select>
-                        <select
+                            onChange={setCellCode}
+                            isDark={isDark}
+                            options={state.cells.map((c) => ({
+                                value: c.code,
+                                label: c.code,
+                                sublabel: c.name,
+                            }))}
+                        />
+                        <CashflowSelect
                             value={agentId}
-                            onChange={(e) => setAgentId(e.target.value)}
-                            className={`rounded-xl border px-3 py-2.5 text-xs ${inputCls}`}
-                        >
-                            {state.agents.map((a) => (
-                                <option key={a.id} value={a.id}>
-                                    {a.name}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={setAgentId}
+                            isDark={isDark}
+                            options={state.agents.map((a) => ({
+                                value: a.id,
+                                label: a.name,
+                                sublabel: a.cellCode,
+                            }))}
+                        />
                     </div>
                     <input
                         type="text"
@@ -204,6 +210,28 @@ export default function CashflowCustomersPage() {
                         onChange={(e) => setRmName(e.target.value)}
                         className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
                     />
+
+                    {/* Live Customer Face Photo & Aadhaar ID Photo */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <PhotoCaptureInput
+                            label={t.customerFacePhoto}
+                            value={facePhoto}
+                            onChange={setFacePhoto}
+                            captureMode="user"
+                            isDark={isDark}
+                            clickLabel={t.takePhoto}
+                            uploadLabel={t.uploadPhoto}
+                        />
+                        <PhotoCaptureInput
+                            label={t.aadhaarIdPhoto}
+                            value={idPhoto}
+                            onChange={setIdPhoto}
+                            captureMode="environment"
+                            isDark={isDark}
+                            clickLabel={t.takePhoto}
+                            uploadLabel={t.uploadPhoto}
+                        />
+                    </div>
 
                     <button
                         type="submit"

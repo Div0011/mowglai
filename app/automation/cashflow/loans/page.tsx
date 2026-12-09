@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Calculator, CheckCircle2 } from "lucide-react";
+import { CashflowSelect } from "@/components/cashflow/CashflowSelect";
 import { CashflowShell } from "@/components/cashflow/CashflowShell";
 import { COPY } from "@/lib/cashflow/i18n";
 import {
@@ -145,21 +146,22 @@ export default function CashflowLoansPage() {
                         </div>
                         <div>
                             <label className={`mb-1 block text-xs ${mutedCls}`}>{t.frequency}</label>
-                            <select
+                            <CashflowSelect
                                 value={freq}
-                                onChange={(e) => {
-                                    const f = e.target.value as RepaymentFrequency;
+                                isDark={isDark}
+                                onChange={(val) => {
+                                    const f = val as RepaymentFrequency;
                                     setFreq(f);
                                     if (f === "DAILY") setTenure(365);
                                     if (f === "WEEKLY") setTenure(52);
                                     if (f === "MONTHLY") setTenure(12);
                                 }}
-                                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
-                            >
-                                <option value="DAILY">{t.freqDaily}</option>
-                                <option value="WEEKLY">{t.freqWeekly}</option>
-                                <option value="MONTHLY">{t.freqMonthly}</option>
-                            </select>
+                                options={[
+                                    { value: "DAILY", label: t.freqDaily },
+                                    { value: "WEEKLY", label: t.freqWeekly },
+                                    { value: "MONTHLY", label: t.freqMonthly },
+                                ]}
+                            />
                         </div>
                         <div>
                             <label className={`mb-1 block text-xs ${mutedCls}`}>
@@ -229,17 +231,17 @@ export default function CashflowLoansPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-3">
-                        <select
+                        <CashflowSelect
                             value={customerId}
-                            onChange={(e) => setCustomerId(e.target.value)}
-                            className={`min-w-[180px] flex-1 rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
-                        >
-                            {activeCustomers.map((c) => (
-                                <option key={c.customerId} value={c.customerId}>
-                                    {c.fullName} ({c.customerId})
-                                </option>
-                            ))}
-                        </select>
+                            onChange={setCustomerId}
+                            isDark={isDark}
+                            className="min-w-[200px] flex-1"
+                            options={activeCustomers.map((c) => ({
+                                value: c.customerId,
+                                label: c.fullName,
+                                sublabel: `${c.customerId} • ${c.cellCode}`,
+                            }))}
+                        />
                         <button
                             type="submit"
                             className={`rounded-xl px-5 py-2.5 text-sm font-medium transition ${

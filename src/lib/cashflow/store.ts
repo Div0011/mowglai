@@ -25,6 +25,8 @@ export interface CashflowCustomer {
     aadhaarDigitsHash: string; // Immutable duplicate guard
     email: string; // Immutable
     address: string; // Immutable
+    facePhotoDataUrl?: string; // Customer live photo / face image
+    idPhotoDataUrl?: string; // Aadhaar / Govt ID image
     cellCode: string;
     rmName: string;
     allocatedAgentId: string;
@@ -32,6 +34,32 @@ export interface CashflowCustomer {
     supersededById?: string;
     parentCustomerId?: string;
     createdAt: string;
+}
+
+export interface UserAccount {
+    id: string;
+    username: string;
+    passwordHash: string;
+    fullName: string;
+    role: UserRole;
+    cellCode: string;
+    agentId?: string;
+    active: boolean;
+    createdAt: string;
+    createdBy: string;
+}
+
+export interface OwnerNotification {
+    id: string;
+    kind: "COLLECTION_RECEIPT" | "NEW_CUSTOMER" | "NEW_LOAN" | "NEW_AGENT";
+    title: string;
+    detail: string;
+    amountPaise?: number;
+    customerId?: string;
+    cellCode: string;
+    actorName: string;
+    createdAt: string;
+    read: boolean;
 }
 
 export interface CashflowLoan {
@@ -66,10 +94,14 @@ export interface CashTransaction {
 export interface CashflowState {
     cells: MasterCell[];
     agents: AgentProfile[];
+    users: UserAccount[];
     customers: CashflowCustomer[];
     loans: CashflowLoan[];
     transactions: CashTransaction[];
+    notifications: OwnerNotification[];
     seqCounter: number;
+    pendingSyncCount: number;
+    lastSyncedAt: string;
 }
 
 const STORAGE_KEY = "mowglai_micro_lending_cashflow_v1";
@@ -83,6 +115,59 @@ function simpleHash(val: string): string {
     }
     return (h >>> 0).toString(16);
 }
+
+export function hashPassword(password: string): string {
+    return simpleHash(`mowglai_cf_salt_v1::${password}`);
+}
+
+const DEFAULT_USERS: UserAccount[] = [
+    {
+        id: "usr-admin-1",
+        username: "admin",
+        passwordHash: hashPassword("admin123"),
+        fullName: "Owner Admin",
+        role: "ADMIN",
+        cellCode: "NCR-01",
+        active: true,
+        createdAt: "2026-01-01T09:00:00.000Z",
+        createdBy: "SYSTEM",
+    },
+    {
+        id: "usr-sub-1",
+        username: "subadmin",
+        passwordHash: hashPassword("sub123"),
+        fullName: "Aarav Mehta",
+        role: "SUB_ADMIN",
+        cellCode: "NCR-01",
+        active: true,
+        createdAt: "2026-01-01T09:05:00.000Z",
+        createdBy: "admin",
+    },
+    {
+        id: "usr-agent-1",
+        username: "vikram",
+        passwordHash: hashPassword("agent123"),
+        fullName: "Vikram Singh",
+        role: "AGENT",
+        cellCode: "NCR-01",
+        agentId: "agent-1",
+        active: true,
+        createdAt: "2026-01-02T09:00:00.000Z",
+        createdBy: "admin",
+    },
+    {
+        id: "usr-agent-2",
+        username: "rohit",
+        passwordHash: hashPassword("agent123"),
+        fullName: "Rohit Verma",
+        role: "AGENT",
+        cellCode: "MUM-02",
+        agentId: "agent-2",
+        active: true,
+        createdAt: "2026-01-02T09:10:00.000Z",
+        createdBy: "admin",
+    },
+];
 
 export function maskAadhaar(raw: string): string {
     const digits = raw.replace(/\D/g, "");
@@ -171,7 +256,24 @@ const DEFAULT_STATE: CashflowState = (() => {
                 recordedAt: now,
             },
         ],
+        users: DEFAULT_USERS,
+        notifications: [
+            {
+                id: "ntf-init-1",
+                kind: "COLLECTION_RECEIPT",
+                title: "Receipt: 15 daily installments from Ramesh Kumar",
+                detail: "Collected by Ravi Kumar • NCR-01",
+                amountPaise: sampleLoan.installmentPaise * 15,
+                customerId: "ML-2026-NCR-0001",
+                cellCode: "NCR-01",
+                actorName: "Ravi Kumar",
+                createdAt: now,
+                read: false,
+            },
+        ],
         seqCounter: 1,
+        pendingSyncCount: 0,
+        lastSyncedAt: now,
     };
 })();
 
@@ -183,10 +285,170 @@ export function loadCashflowState(): CashflowState {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
             return DEFAULT_STATE;
         }
-        return JSON.parse(raw) as CashflowState;
+        const parsed = JSON.parse(raw) as Partial<CashflowState>;
+        return {
+            ...DEFAULT_STATE,
+            ...parsed,
+            users: parsed.users && parsed.users.length > 0 ? parsed.users : DEFAULT_USERS,
+            notifications: parsed.notifications ?? [],
+            pendingSyncCount: parsed.pendingSyncCount ?? 0,
+            lastSyncedAt: parsed.lastSyncedAt ?? new Date().toISOString(),
+        };
     } catch {
         return DEFAULT_STATE;
     }
+}
+
+function isBrowserOffline(): boolean {
+    return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+export function flushOfflineSync(state: CashflowState): CashflowState {
+    if (state.pendingSyncCount === 0) return state;
+    const next: CashflowState = {
+        ...state,
+        pendingSyncCount: 0,
+        lastSyncedAt: new Date().toISOString(),
+    };
+    saveCashflowState(next);
+    return next;
+}
+
+export function authenticateAccount(
+    state: CashflowState,
+    username: string,
+    password: string
+): { ok: true; account: UserAccount } | { ok: false; error: string } {
+    const clean = username.trim().toLowerCase();
+    const account = state.users.find((u) => u.username.toLowerCase() === clean);
+    if (!account) {
+        return { ok: false, error: "Invalid login ID or password." };
+    }
+    if (!account.active) {
+        return { ok: false, error: "This account has been disabled by Admin / Sub-Admin." };
+    }
+    if (account.passwordHash !== hashPassword(password)) {
+        return { ok: false, error: "Invalid login ID or password." };
+    }
+    return { ok: true, account };
+}
+
+export function createAgentOrSubAdminAccount(
+    state: CashflowState,
+    input: {
+        fullName: string;
+        username: string;
+        password: string;
+        role: "AGENT" | "SUB_ADMIN";
+        cellCode: string;
+        rmName: string;
+        createdBy: string;
+        assignCustomerIds?: string[];
+    }
+): { ok: true; state: CashflowState; account: UserAccount } | { ok: false; error: string } {
+    const cleanUsername = input.username.trim().toLowerCase().replace(/\s+/g, "");
+    if (cleanUsername.length < 3) {
+        return { ok: false, error: "Login ID must be at least 3 characters." };
+    }
+    if (input.password.length < 4) {
+        return { ok: false, error: "Password must be at least 4 characters." };
+    }
+    if (state.users.some((u) => u.username.toLowerCase() === cleanUsername)) {
+        return { ok: false, error: `Login ID "${cleanUsername}" already exists.` };
+    }
+
+    const now = new Date().toISOString();
+    const newAgentId = input.role === "AGENT" ? `agent-${Date.now()}` : undefined;
+    const account: UserAccount = {
+        id: `usr-${Date.now()}`,
+        username: cleanUsername,
+        passwordHash: hashPassword(input.password),
+        fullName: input.fullName.trim(),
+        role: input.role,
+        cellCode: input.cellCode,
+        agentId: newAgentId,
+        active: true,
+        createdAt: now,
+        createdBy: input.createdBy,
+    };
+
+    const nextAgents =
+        input.role === "AGENT" && newAgentId
+            ? [
+                  ...state.agents,
+                  {
+                      id: newAgentId,
+                      name: input.fullName.trim(),
+                      cellCode: input.cellCode,
+                      rmName: input.rmName.trim() || input.createdBy,
+                  },
+              ]
+            : state.agents;
+
+    const assignSet = new Set(input.assignCustomerIds || []);
+    const nextCustomers =
+        newAgentId && assignSet.size > 0
+            ? state.customers.map((c) =>
+                  assignSet.has(c.customerId) ? { ...c, allocatedAgentId: newAgentId } : c
+              )
+            : state.customers;
+
+    const notif: OwnerNotification = {
+        id: `ntf-${Date.now()}`,
+        kind: "NEW_AGENT",
+        title: `New ${input.role === "AGENT" ? "Collection Agent" : "Sub-Admin"}: ${account.fullName}`,
+        detail: `Login ID: ${account.username} • Branch: ${account.cellCode}${
+            assignSet.size > 0 ? ` • ${assignSet.size} customers assigned` : ""
+        }`,
+        cellCode: account.cellCode,
+        actorName: input.createdBy,
+        createdAt: now,
+        read: false,
+    };
+
+    const nextState: CashflowState = {
+        ...state,
+        users: [account, ...state.users],
+        agents: nextAgents,
+        customers: nextCustomers,
+        notifications: [notif, ...state.notifications].slice(0, 80),
+        pendingSyncCount: isBrowserOffline() ? state.pendingSyncCount + 1 : 0,
+        lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
+    };
+    saveCashflowState(nextState);
+    return { ok: true, state: nextState, account };
+}
+
+export function toggleAccountActive(state: CashflowState, accountId: string): CashflowState {
+    const next: CashflowState = {
+        ...state,
+        users: state.users.map((u) =>
+            u.id === accountId && u.role !== "ADMIN" ? { ...u, active: !u.active } : u
+        ),
+    };
+    saveCashflowState(next);
+    return next;
+}
+
+export function markNotificationsRead(state: CashflowState): CashflowState {
+    const next: CashflowState = {
+        ...state,
+        notifications: state.notifications.map((n) => ({ ...n, read: true })),
+    };
+    saveCashflowState(next);
+    return next;
+}
+
+export function exportCashflowBackupJson(state: CashflowState): void {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cashflow-local-db-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 export function saveCashflowState(state: CashflowState): void {
@@ -230,6 +492,8 @@ export function createImmutableCustomer(
         cellCode: string;
         rmName: string;
         allocatedAgentId: string;
+        facePhotoDataUrl?: string;
+        idPhotoDataUrl?: string;
         parentCustomerId?: string;
     }
 ): { ok: true; state: CashflowState; customer: CashflowCustomer } | { ok: false; error: string } {
@@ -252,6 +516,7 @@ export function createImmutableCustomer(
     const cellShort = input.cellCode.split("-")[0] || "GEN";
     const customerId = `ML-${new Date().getFullYear()}-${cellShort}-${String(nextSeq).padStart(4, "0")}`;
 
+    const now = new Date().toISOString();
     const newCustomer: CashflowCustomer = {
         customerId,
         fullName: input.fullName.trim(),
@@ -259,12 +524,14 @@ export function createImmutableCustomer(
         aadhaarDigitsHash: hash,
         email: input.email.trim(),
         address: input.address.trim(),
+        facePhotoDataUrl: input.facePhotoDataUrl,
+        idPhotoDataUrl: input.idPhotoDataUrl,
         cellCode: input.cellCode,
         rmName: input.rmName.trim(),
         allocatedAgentId: input.allocatedAgentId,
         clientStatus: "ACTIVE",
         parentCustomerId: input.parentCustomerId,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
     };
 
     const updatedCustomers = input.parentCustomerId
@@ -275,10 +542,27 @@ export function createImmutableCustomer(
           )
         : state.customers;
 
+    const agentName =
+        state.agents.find((a) => a.id === input.allocatedAgentId)?.name || "Field Agent";
+    const notif: OwnerNotification = {
+        id: `ntf-${Date.now()}`,
+        kind: "NEW_CUSTOMER",
+        title: `New Customer Verified: ${newCustomer.fullName}`,
+        detail: `ID ${customerId} • Aadhaar ${newCustomer.aadhaarMasked} • Branch ${newCustomer.cellCode}`,
+        customerId,
+        cellCode: newCustomer.cellCode,
+        actorName: agentName,
+        createdAt: now,
+        read: false,
+    };
+
     const nextState: CashflowState = {
         ...state,
         customers: [newCustomer, ...updatedCustomers],
+        notifications: [notif, ...state.notifications].slice(0, 80),
         seqCounter: nextSeq,
+        pendingSyncCount: isBrowserOffline() ? state.pendingSyncCount + 1 : 0,
+        lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
     };
     saveCashflowState(nextState);
     return { ok: true, state: nextState, customer: newCustomer };
@@ -331,10 +615,26 @@ export function createLoanAndDisburse(
         recordedAt: now,
     };
 
+    const notif: OwnerNotification = {
+        id: `ntf-${Date.now()}`,
+        kind: "NEW_LOAN",
+        title: `Loan Disbursed: ${customer?.fullName || input.customerId}`,
+        detail: `₹${input.principalInr} (${input.frequency} × ${input.tenureCount}) by ${agent?.name || "Agent"}`,
+        amountPaise: calc.principalPaise,
+        customerId: input.customerId,
+        cellCode: customer?.cellCode || "NCR-01",
+        actorName: agent?.name || "Agent",
+        createdAt: now,
+        read: false,
+    };
+
     const nextState: CashflowState = {
         ...state,
         loans: [loan, ...state.loans],
         transactions: [tx, ...state.transactions],
+        notifications: [notif, ...state.notifications].slice(0, 80),
+        pendingSyncCount: isBrowserOffline() ? state.pendingSyncCount + 1 : 0,
+        lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
     };
     saveCashflowState(nextState);
     return nextState;
@@ -358,6 +658,7 @@ export function recordCashCollection(
     const newCollected = loan.collectedPaise + amountPaise;
     const isSettled = newCollected >= loan.totalPayablePaise;
 
+    const now = new Date().toISOString();
     const tx: CashTransaction = {
         id: `tx-${Date.now()}`,
         loanId: loan.id,
@@ -368,7 +669,20 @@ export function recordCashCollection(
         txType: "COLLECTION",
         amountPaise,
         note: input.note?.trim() || "Manual cash collection",
-        recordedAt: new Date().toISOString(),
+        recordedAt: now,
+    };
+
+    const notif: OwnerNotification = {
+        id: `ntf-${Date.now()}`,
+        kind: "COLLECTION_RECEIPT",
+        title: `Receipt: ₹${(amountPaise / 100).toFixed(2)} from ${customer?.fullName || loan.customerId}`,
+        detail: `Collected by ${agent?.name || "Agent"} • ${tx.note}`,
+        amountPaise,
+        customerId: loan.customerId,
+        cellCode: customer?.cellCode || "NCR-01",
+        actorName: agent?.name || "Agent",
+        createdAt: now,
+        read: false,
     };
 
     const nextState: CashflowState = {
@@ -384,6 +698,9 @@ export function recordCashCollection(
                 : c
         ),
         transactions: [tx, ...state.transactions],
+        notifications: [notif, ...state.notifications].slice(0, 80),
+        pendingSyncCount: isBrowserOffline() ? state.pendingSyncCount + 1 : 0,
+        lastSyncedAt: isBrowserOffline() ? state.lastSyncedAt : now,
     };
     saveCashflowState(nextState);
     return nextState;

@@ -179,22 +179,31 @@ function CustomerProfileContent() {
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-xl font-semibold sm:text-2xl">{customer.fullName}</h1>
-                            <span
-                                className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${
-                                    isDark
-                                        ? "bg-[#8ab4f8]/15 text-[#8ab4f8]"
-                                        : "bg-[#e8f0fe] text-[#1a73e8]"
-                                }`}
-                            >
-                                {customer.customerId}
-                            </span>
+                    <div className="flex items-center gap-3">
+                        {customer.facePhotoDataUrl && (
+                            <img
+                                src={customer.facePhotoDataUrl}
+                                alt={customer.fullName}
+                                className="h-12 w-12 rounded-2xl object-cover border border-black/10"
+                            />
+                        )}
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="text-xl font-semibold sm:text-2xl">{customer.fullName}</h1>
+                                <span
+                                    className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${
+                                        isDark
+                                            ? "bg-[#8ab4f8]/15 text-[#8ab4f8]"
+                                            : "bg-[#e8f0fe] text-[#1a73e8]"
+                                    }`}
+                                >
+                                    {customer.customerId}
+                                </span>
+                            </div>
+                            <p className={`text-xs ${mutedCls}`}>
+                                {customer.cellCode} • RM: {customer.rmName} • {assignedAgent?.name || ""}
+                            </p>
                         </div>
-                        <p className={`text-xs ${mutedCls}`}>
-                            {customer.cellCode} • RM: {customer.rmName} • {assignedAgent?.name || ""}
-                        </p>
                     </div>
                 </div>
 
@@ -425,6 +434,30 @@ function CustomerProfileContent() {
                             <dd className="font-medium">{assignedAgent?.name || "—"}</dd>
                         </div>
                     </dl>
+                    {(customer.facePhotoDataUrl || customer.idPhotoDataUrl) && (
+                        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-inherit pt-4">
+                            {customer.facePhotoDataUrl && (
+                                <div>
+                                    <p className={`mb-1 text-[11px] ${mutedCls}`}>{t.customerFacePhoto}</p>
+                                    <img
+                                        src={customer.facePhotoDataUrl}
+                                        alt={t.customerFacePhoto}
+                                        className="h-24 w-full rounded-xl object-cover border border-black/10"
+                                    />
+                                </div>
+                            )}
+                            {customer.idPhotoDataUrl && (
+                                <div>
+                                    <p className={`mb-1 text-[11px] ${mutedCls}`}>{t.aadhaarIdPhoto}</p>
+                                    <img
+                                        src={customer.idPhotoDataUrl}
+                                        alt={t.aadhaarIdPhoto}
+                                        className="h-24 w-full rounded-xl object-cover border border-black/10"
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
             </section>
 
