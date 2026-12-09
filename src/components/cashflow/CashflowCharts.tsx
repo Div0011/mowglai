@@ -142,7 +142,9 @@ export function CashflowCharts({
                                         }`}
                                     />
                                 </div>
-                                <span className={`text-[10px] ${mutedCls}`}>{d.label}</span>
+                                <span className={`whitespace-nowrap text-[9px] sm:text-[10px] ${mutedCls}`}>
+                                    {d.label}
+                                </span>
                             </div>
                         );
                     })}

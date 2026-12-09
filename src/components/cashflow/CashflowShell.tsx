@@ -18,6 +18,7 @@ import {
     Users,
     Wifi,
     WifiOff,
+    X,
 } from "lucide-react";
 import { COPY, CashflowLang, CashflowSession, CashflowTheme } from "@/lib/cashflow/i18n";
 import {
@@ -25,6 +26,7 @@ import {
     flushOfflineSync,
     loadCashflowState,
     markNotificationsRead,
+    subscribeCashflowSync,
 } from "@/lib/cashflow/store";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -93,11 +95,13 @@ export function CashflowShell({
             setInstallPrompt(e as BeforeInstallPromptEvent);
         };
         window.addEventListener("beforeinstallprompt", onInstallPrompt);
+        const unsubSync = subscribeCashflowSync((updated) => setLiveState(updated));
 
         return () => {
             window.removeEventListener("online", checkNetwork);
             window.removeEventListener("offline", checkNetwork);
             window.removeEventListener("beforeinstallprompt", onInstallPrompt);
+            unsubSync();
         };
     }, []);
 
@@ -177,7 +181,11 @@ export function CashflowShell({
 
     const navItems = allNavItems.filter((item) => item.roles.includes(session.role));
 
-    const notifications = liveState?.notifications || [];
+    const rawNotifications = liveState?.notifications || [];
+    const notifications =
+        session.role === "SUB_ADMIN"
+            ? rawNotifications.filter((n) => n.cellCode === session.cellCode)
+            : rawNotifications;
     const unreadCount = notifications.filter((n) => !n.read).length;
     const canSeeOwnerBell = showNav && (session.role === "ADMIN" || session.role === "SUB_ADMIN");
 
@@ -372,69 +380,111 @@ export function CashflowShell({
 
                                 <AnimatePresence>
                                     {notifOpen && (
-                                        <motion.div
-                                            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                                            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                                            transition={{ duration: 0.16 }}
-                                            className={`absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border shadow-xl backdrop-blur-xl ${
-                                                isDark
-                                                    ? "border-white/15 bg-[#1c1d20]/95"
-                                                    : "border-black/10 bg-white/95"
-                                            }`}
-                                        >
-                                            <div
-                                                className={`flex items-center justify-between border-b px-4 py-3 ${
-                                                    isDark ? "border-white/10" : "border-black/10"
+                                        <>
+                                            {/* Click-outside backdrop */}
+                                            <motion.div
+                                                initial={{ opacity: 0 }}
+                                                animate={{ opacity: 1 }}
+                                                exit={{ opacity: 0 }}
+                                                onClick={() => setNotifOpen(false)}
+                                                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] sm:bg-transparent sm:backdrop-blur-none"
+                                            />
+                                            <motion.div
+                                                initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                                                transition={{ duration: 0.16 }}
+                                                className={`fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 ${
+                                                    isDark
+                                                        ? "border-white/15 bg-[#1a1b1e] text-[#e8eaed]"
+                                                        : "border-black/10 bg-white text-[#202124]"
                                                 }`}
                                             >
-                                                <span className="text-xs font-semibold">
-                                                    {t.ownerReceipts}
-                                                </span>
-                                                {unreadCount > 0 && liveState && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setLiveState(markNotificationsRead(liveState))
-                                                        }
-                                                        className={`text-[11px] font-medium ${
-                                                            isDark ? "text-[#8ab4f8]" : "text-[#1a73e8]"
-                                                        }`}
-                                                    >
-                                                        {t.markAllRead}
-                                                    </button>
-                                                )}
-                                            </div>
-                                            <div className="max-h-72 divide-y divide-inherit overflow-y-auto">
-                                                {notifications.length === 0 ? (
-                                                    <p className="p-4 text-center text-xs opacity-60">
-                                                        {t.noNotifications}
-                                                    </p>
-                                                ) : (
-                                                    notifications.slice(0, 12).map((n) => (
-                                                        <Link
-                                                            key={n.id}
-                                                            href={
-                                                                n.customerId
-                                                                    ? `/automation/cashflow/profile?id=${encodeURIComponent(n.customerId)}`
-                                                                    : "/automation/cashflow/daily"
-                                                            }
+                                                <div
+                                                    className={`flex items-center justify-between gap-2 border-b px-4 py-3 ${
+                                                        isDark ? "border-white/10" : "border-black/10"
+                                                    }`}
+                                                >
+                                                    <span className="text-xs font-semibold">
+                                                        {t.ownerReceipts}
+                                                    </span>
+                                                    <div className="flex items-center gap-3">
+                                                        {unreadCount > 0 && liveState && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setLiveState(
+                                                                        markNotificationsRead(liveState)
+                                                                    )
+                                                                }
+                                                                className={`text-[11px] font-medium ${
+                                                                    isDark
+                                                                        ? "text-[#8ab4f8]"
+                                                                        : "text-[#1a73e8]"
+                                                                }`}
+                                                            >
+                                                                {t.markAllRead}
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
                                                             onClick={() => setNotifOpen(false)}
-                                                            className={`block px-4 py-3 text-xs transition ${
-                                                                isDark
-                                                                    ? "hover:bg-white/[0.05]"
-                                                                    : "hover:bg-black/[0.03]"
-                                                            }`}
+                                                            className="rounded-full p-1 opacity-70 hover:opacity-100"
+                                                            aria-label="Close notifications"
                                                         >
-                                                            <p className="font-medium">{n.title}</p>
-                                                            <p className="mt-0.5 text-[11px] opacity-70">
-                                                                {n.detail}
-                                                            </p>
-                                                        </Link>
-                                                    ))
-                                                )}
-                                            </div>
-                                        </motion.div>
+                                                            <X className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div className="max-h-[65vh] divide-y divide-inherit overflow-y-auto sm:max-h-80">
+                                                    {notifications.length === 0 ? (
+                                                        <p className="p-5 text-center text-xs opacity-60">
+                                                            {t.noNotifications}
+                                                        </p>
+                                                    ) : (
+                                                        notifications.slice(0, 15).map((n) => (
+                                                            <Link
+                                                                key={n.id}
+                                                                href={
+                                                                    n.customerId
+                                                                        ? `/automation/cashflow/profile?id=${encodeURIComponent(n.customerId)}`
+                                                                        : "/automation/cashflow/daily"
+                                                                }
+                                                                onClick={() => setNotifOpen(false)}
+                                                                className={`block px-4 py-3 text-xs transition ${
+                                                                    isDark
+                                                                        ? "hover:bg-white/[0.06]"
+                                                                        : "hover:bg-black/[0.03]"
+                                                                }`}
+                                                            >
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <p className="font-medium leading-snug">
+                                                                        {n.title}
+                                                                    </p>
+                                                                    {!n.read && (
+                                                                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#1a73e8]" />
+                                                                    )}
+                                                                </div>
+                                                                <p className="mt-1 text-[11px] leading-relaxed opacity-75">
+                                                                    {n.detail}
+                                                                </p>
+                                                                <p className="mt-1 text-[10px] opacity-50">
+                                                                    {new Date(n.createdAt).toLocaleString(
+                                                                        "en-IN",
+                                                                        {
+                                                                            day: "2-digit",
+                                                                            month: "short",
+                                                                            hour: "2-digit",
+                                                                            minute: "2-digit",
+                                                                        }
+                                                                    )}
+                                                                </p>
+                                                            </Link>
+                                                        ))
+                                                    )}
+                                                </div>
+                                            </motion.div>
+                                        </>
                                     )}
                                 </AnimatePresence>
                             </div>
